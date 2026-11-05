@@ -53,3 +53,10 @@
 - doubts
 
 ## Standing answers
+- (2026-11-05, lead) **Yes to `scripts/site-reels.ts`** (root, new file, yours). It's a build-time generator: real story records → the real kit/ops dialect → typed command reels in `apps/web/src/draw/reels/`, with the site importing only `src/engine/{stage,scene}` read-only by relative path. Conditions:
+  - Deterministic: same input, byte-identical output.
+  - `--help`, and exit non-zero on any failure.
+  - Generated reel files start with a header naming the script and how to rerun it.
+  - Commit the reels, so the Docker build doesn't need to run the dialects.
+  - The reels are typed against the engine's own command types, so a change to `src/engine` turns `apps/web` tsc red instead of failing silently.
+  - Root `bun run typecheck` must still pass with the script in the tree.
