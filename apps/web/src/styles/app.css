@@ -47,6 +47,56 @@ textarea {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%2380694c' opacity='.12' filter='url(%23n)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
 }
 
+/* ---------------------------------------------------------------- the drawn home page (src/draw) */
+
+/* The child's words under a picture: said words in ink, the words the crayon is drawing on a yellow
+   highlight, words not said yet faint. Faint only when script runs and motion is welcome; otherwise
+   the server-rendered text is simply the story. */
+.story-word {
+  transition: color 0.18s ease-out;
+}
+.story-beat[data-drawing] .story-word[data-said] {
+  background: linear-gradient(transparent 18%, rgba(251, 191, 36, 0.55) 18%, rgba(251, 191, 36, 0.55) 88%, transparent 88%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .story-word:not([data-said]) {
+    color: rgba(59, 47, 47, 0.3);
+  }
+}
+
+/* Crayon marks (components/crayon.tsx): strokes with the wax filter, drawn in once on screen. */
+.crayon {
+  overflow: visible;
+}
+.crayon path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: url(#wax);
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .crayon path {
+    stroke-dashoffset: 1;
+  }
+  .crayon[data-drawn] path,
+  [data-drawn] .crayon path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--dur, 0.8s) cubic-bezier(0.45, 0.05, 0.35, 1) var(--delay, 0s);
+  }
+}
+
+/* Washi tape for taped pages. */
+.tape {
+  background: repeating-linear-gradient(-45deg, rgba(217, 147, 126, 0.55) 0 6px, rgba(230, 178, 158, 0.55) 6px 12px);
+  box-shadow: 0 1px 1px rgba(59, 47, 47, 0.12);
+  border-left: 2px dotted rgba(251, 246, 234, 0.7);
+  border-right: 2px dotted rgba(251, 246, 234, 0.7);
+}
+
 /* Print: the gift card page. */
 @media print {
   .no-print {

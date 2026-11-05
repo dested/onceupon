@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation, useSearchParams } from 'react-router-dom'
 import { StickerButton, StickerLink } from '~/components/paper'
 import { BRAND } from '../../../../packages/shared/src/brand'
+import { CrayonDefs } from '~/components/crayon'
 import { Footer, Wordmark } from './site-parts'
 
 const NAV: { label: string; to: string; tilt: number }[] = [
@@ -10,7 +11,6 @@ const NAV: { label: string; to: string; tilt: number }[] = [
   { label: 'Gift', to: '/gift', tilt: -1 },
   { label: 'Support', to: '/support', tilt: 1 },
 ]
-
 
 /**
  * Pages the app opens in its in-app browser with `?app=1` (ClientConfig URLs): rendered with no site
@@ -40,6 +40,7 @@ export function Layout() {
 
   return (
     <div className="tabletop flex min-h-screen flex-col">
+      <CrayonDefs />
       <header className="mx-auto flex w-full max-w-6xl items-center gap-4 px-6 py-4">
         <Link to="/" className="text-ink" onClick={() => setMenuOpen(false)}>
           <Wordmark className="text-[28px]" />
@@ -53,9 +54,9 @@ export function Layout() {
               {n.label}
             </StickerLink>
           ))}
-          <StickerLink to={BRAND.appStoreUrl} tone="yellow" tilt={-1} external>
-            Get the app
-          </StickerLink>
+          <a href={BRAND.appStoreUrl} target="_blank" rel="noreferrer" className="ml-2">
+            <img src="/app-store-badge-black.svg" alt="Download on the App Store" width={120} height={40} className="h-11 w-auto" />
+          </a>
         </nav>
 
         <div className="relative ml-auto lg:hidden">

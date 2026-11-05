@@ -1,0 +1,55 @@
+{
+  "id": "mw355wa7-h2ox8j",
+  "title": "A purple dragon lived in a big castle",
+  "seed": 319771190,
+  "dialect": "kit",
+  "createdAt": 1793858716591,
+  "updatedAt": 1793858745709,
+  "cover": null,
+  "events": [
+    {
+      "k": "words",
+      "t": 10575,
+      "text": "Once upon a time a purple dragon lived in a big castle on"
+    },
+    {
+      "k": "words",
+      "t": 11328,
+      "text": "a hill."
+    },
+    {
+      "k": "cmd",
+      "t": 12432,
+      "line": "place castle day \"the dragon's castle\""
+    },
+    {
+      "k": "cmd",
+      "t": 12462,
+      "line": "dragon 600 525 purple yellow big"
+    },
+    {
+      "k": "words",
+      "t": 16581,
+      "text": "One day he flew up into the sky and found a rainbow."
+    },
+    {
+      "k": "cmd",
+      "t": 18069,
+      "line": "move dragon 500 250 2 glide"
+    },
+    {
+      "k": "cmd",
+      "t": 18077,
+      "line": "rainbow 800 525"
+    },
+    {
+      "k": "words",
+      "t": 21321,
+      "text": "The End"
+    },
+    {
+      "k": "end",
+      "t": 21321
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "id": "h-ocean",
+  "title": "A little green turtle lived in the sea",
+  "seed": 20261104,
+  "dialect": "kit",
+  "createdAt": 1793850000000,
+  "updatedAt": 1793850000000,
+  "cover": null,
+  "events": [
+    {
+      "k": "words",
+      "t": 10985,
+      "text": "Once upon a time a little green turtle lived in the sea."
+    },
+    {
+      "k": "cmd",
+      "t": 12579,
+      "line": "place sea \"the turtle's sea\""
+    },
+    {
+      "k": "cmd",
+      "t": 12586,
+      "line": "turtle 600 green big swim"
+    },
+    {
+      "k": "words",
+      "t": 16489,
+      "text": "She swam with a happy pink fish and they found a treasure chest."
+    },
+    {
+      "k": "cmd",
+      "t": 18195,
+      "line": "fish fish1 300 450 pink coral"
+    },
+    {
+      "k": "cmd",
+      "t": 18195,
+      "line": "move fish1 400 450 2 glide"
+    },
+    {
+      "k": "cmd",
+      "t": 18196,
+      "line": "treasure 880 525"
+    },
+    {
+      "k": "cmd",
+      "t": 18199,
+      "line": "say turtle wow"
+    },
+    {
+      "k": "words",
+      "t": 21237,
+      "text": "The End"
+    },
+    {
+      "k": "end",
+      "t": 21237
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "mw34d7jc-ymwfv6",
+  "title": "A blue whale sang to a little boat",
+  "seed": 1515587,
+  "dialect": "kit",
+  "createdAt": 1793857378152,
+  "updatedAt": 1793857412306,
+  "cover": null,
+  "events": [
+    {
+      "k": "words",
+      "t": 8004,
+      "text": "A blue whale sang to a little boat."
+    },
+    {
+      "k": "cmd",
+      "t": 9156,
+      "line": "place sea \"the singing whale\""
+    },
+    {
+      "k": "cmd",
+      "t": 9171,
+      "line": "whale 380 525 blue"
+    },
+    {
+      "k": "cmd",
+      "t": 9172,
+      "line": "boat 800 470 red white"
+    },
+    {
+      "k": "cmd",
+      "t": 9176,
+      "line": "say whale la la la"
+    },
+    {
+      "k": "words",
+      "t": 24862,
+      "text": "The End"
+    },
+    {
+      "k": "end",
+      "t": 24862
+    }
+  ]
+}

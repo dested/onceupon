@@ -1,0 +1,95 @@
+{
+  "id": "mw2y8tev-9ux2s8",
+  "title": "A sleepy owl lived in a tree",
+  "seed": 787419183,
+  "dialect": "kit",
+  "createdAt": 1793847095527,
+  "updatedAt": 1793847124469,
+  "cover": null,
+  "events": [
+    {
+      "k": "words",
+      "t": 11186,
+      "text": "Once upon a time a sleepy owl lived in a tree."
+    },
+    {
+      "k": "cmd",
+      "t": 12642,
+      "line": "place forest \"the sleepy owl\""
+    },
+    {
+      "k": "cmd",
+      "t": 12648,
+      "line": "tree 850"
+    },
+    {
+      "k": "cmd",
+      "t": 12658,
+      "line": "owl 850 300 sleepy"
+    },
+    {
+      "k": "words",
+      "t": 16197,
+      "text": "At night the moon came out and the stars were twinkling."
+    },
+    {
+      "k": "cmd",
+      "t": 17880,
+      "line": "place forest night keep=owl,tree"
+    },
+    {
+      "k": "cmd",
+      "t": 17884,
+      "line": "moon 300 120"
+    },
+    {
+      "k": "cmd",
+      "t": 17885,
+      "line": "star 560 150"
+    },
+    {
+      "k": "cmd",
+      "t": 17885,
+      "line": "star 700 200"
+    },
+    {
+      "k": "cmd",
+      "t": 17885,
+      "line": "star 180 230"
+    },
+    {
+      "k": "words",
+      "t": 19196,
+      "text": "The owl said goodnight"
+    },
+    {
+      "k": "cmd",
+      "t": 20395,
+      "line": "say owl goodnight"
+    },
+    {
+      "k": "words",
+      "t": 20665,
+      "text": "and went to sleep."
+    },
+    {
+      "k": "cmd",
+      "t": 22116,
+      "line": "owl 850 300 sleepy sleep"
+    },
+    {
+      "k": "cmd",
+      "t": 22124,
+      "line": "say owl zzz"
+    },
+    {
+      "k": "words",
+      "t": 25208,
+      "text": "The End"
+    },
+    {
+      "k": "end",
+      "t": 25208
+    }
+  ]
+}
