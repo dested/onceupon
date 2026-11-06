@@ -22,9 +22,14 @@ Main review flow:
 
 Permissions and data:
 - Microphone and Speech Recognition are requested only when the child first taps the microphone, after a grown-up has agreed on the "Before the first story" card.
-- Speech is turned into words on the device by Apple's on-device speech recognition. The voice recording stays on the device, with the story, so it can play back.
-- Only the text of the story's words is sent to our server, which asks a third-party AI service to turn them into a drawing. That service does not train on the words and deletes them within 30 days. We do not keep the words on our server.
-- No ads, no third-party analytics, no tracking, no chat, and no content from other users.
+- Speech is turned into words on the device by Apple's on-device speech recognition. The voice recording stays on the device, with the story, so it can play back. It leaves the device only if a grown-up shares a story with voice.
+- No chat and no content from other users.
+
+Kids Category (Guidelines 1.3 and 5.1.4):
+- Third-party analytics: none.
+- Third-party advertising: none. No ad SDK, no advertising identifier, no App Tracking Transparency.
+- Shared with a third party: only the story's words, as text, sent through our server to Anthropic, whose AI chooses what to draw. This happens only after a grown-up taps "I agree", and "Drawing with AI" in Grown-ups turns it off. No audio, name, account, device identifier or location goes with the words. Anthropic does not train on them and deletes them within 30 days, unless the law or its abuse checks require keeping them longer.
+- Other data, on our own server at Amazon Web Services in the United States, never used for ads or tracking: a random device id, minutes balance and history, app version and storefront (run the minutes); session and drawing-request records without words, 180 days (metering and our own usage reports); words the crayon refused to draw, masked, 30 days (safety filter); purchase records (accounting); shared stories, 90 days or until a grown-up takes them down. Our server keeps no other story words.
 
 Account and safety controls:
 - Grown-ups (behind the grown-up question) contains Buy minutes, Restore purchases, the "Drawing with AI" switch (turns drawing off), Privacy, Terms, Support and Delete my data.

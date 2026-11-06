@@ -1,5 +1,9 @@
 # Updates
 
+## 2026-11-06 — 1.0.0 resubmitted after Apple's Kids Category data questions (build 5, no code change)
+Apple's automated request (guideline 1.3, shown as Rejected, 2.1.0 App Completeness) asked about third-party analytics, advertising, sharing and other data. Answers checked against the code: no analytics or ads, story words only go to Anthropic after a grown-up agrees, the rest stays on our server. Notes now carry them and name Anthropic; "we do not keep the words" corrected (refused words 30 days, shared stories). Replied and resubmitted 17:57 UTC: version and 3 IAPs WAITING_FOR_REVIEW, outcome pending. Open: the privacy page and ConsentCard say Anthropic deletes within 30 days with no exception, but it can keep flagged content longer.
+Touched: store/review/notes.md, store/review/kids-1.3-answers.md, plans/2026-11-04-launch-1-0.md
+
 ## 2026-11-05 — 1.0.0 submitted to App Review (build 5, a451d63)
 Sal: "why is the app not in review", then "go". Builds 1–3 pointed at the dead onceupon.dested.com; build 4 (e377d8b, Photos dropped) failed processing with ITMS-90683 because ExpoFileSystem.framework links PHPhotoLibrary/PHAsset, so 166be20 adds NSPhotoLibraryUsageDescription ("never opens your photo library", no add key) and 8ab08ad makes archive.sh exec its synced copy. Build 5 VALID (ASC 69b8eec4), sim smoke against squiggletale.com passed, preflight 0 FAIL. First consumables can't go through inAppPurchaseSubmissions (FIRST_CONSUMABLE_MUST_BE_SUBMITTED_ON_VERSION) and the version page has no IAP section: each IAP's "Add for Review" joins one draft submission, then the version's, then "Submit for Review". reviewSubmission 128d4ce5, submitted 2026-11-05 17:56 UTC; version + 3 IAPs WAITING_FOR_REVIEW. Outcome: pending.
 Touched: apps/mobile/app.config.ts, apps/mobile/scripts/mini/archive.sh, plans/2026-11-04-launch-1-0.md
