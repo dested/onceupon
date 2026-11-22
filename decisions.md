@@ -1,10 +1,9 @@
 # Decisions
 
-## 2026-11-21 — Apple Ads through the Platform API, seed at $20/day
+## 2026-11-21 — Apple Ads seed at $20/day, built in the web UI
 
-**Why:** 1.0 has been live since 2026-11-18 with 2 installs and no ratings, so nothing can be learned until people find it; Sal picked Apple Ads only (no ad SDKs in a Kids app), $20/day, US, and said go on 2026-11-21. The campaign is code (`store/ads/campaign.ts`, `launch.ts`, re-runnable) on the Apple Ads Platform API, because the Campaign Management API shuts down 2027-01-26. Ads land on a custom product page with the iPhone preview video, because the live version's media can't change without a new build. Plan: `plans/2026-11-21-apple-ads-seed.md`.
-**Rejected:** the Campaign Management API (sunset in two months); competitor keywords at this budget; waiting for 1.0.1 to add the preview to the default page.
-
+**Why:** 1.0 has been live since 2026-11-18 with 2 installs and no ratings, so nothing can be learned until people find it; Sal picked Apple Ads only (no ad SDKs in a Kids app), $20/day, US, and said go on 2026-11-21. The API would need a second Apple Account with an API role (Apple Ads gives one role per login per org, and Sal's is admin); Sal declined, so the campaign is built and tended in the Apple Ads web UI through bx (profile `asc`). Ads will also run on a custom product page with the iPhone preview video, because the live version's media can't change without a new build. Plan and live setup: `plans/2026-11-21-apple-ads-seed.md`.
+**Rejected:** the Apple Ads API (a second Apple Account just for keys); the Campaign Management API in any case (sunset 2027-01-26); competitor keywords at this budget; waiting for 1.0.1 to add the preview to the default page.
 ## 2026-11-04 — Squiggletale 1.0: Kids Category, consent before Claude, lean scope
 
 **Why:** Sal is shipping 1.0 while App Review is fast. Made for Kids, so the strictest data rules
