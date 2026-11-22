@@ -1,5 +1,9 @@
 # Updates
 
+## 2026-11-21 — Apple Ads: API client, video product page, seed campaign ready
+Sal: "has anyone done anything? have we spent any money?" Live since 2026-11-18: 2 iOS installs opened it, 1 story (22 s), $0 revenue, $0.51 production drawing spend all-time, no ads. Then "lets create app ads api", "yes use the ad". Apple Ads Platform API client (`store/ads/ads.ts`, OAuth client-credentials with a P-256 key in gitignored `.secrets/apple-ads/`), seed campaign spec + idempotent launcher (`store/ads/campaign.ts`, `launch.ts --dry-run` passes). Custom product page "Video first" (default screenshots + iPhone preview video) created through the ASC API and submitted for review. Waiting on Sal: Apple Ads API user + public key → clientId/teamId/keyId.
+Touched: store/ads/*, .gitignore, plans/2026-11-21-apple-ads-seed.md, cliffnotes.md, decisions.md
+
 ## 2026-11-06 — 1.0.0 resubmitted after Apple's Kids Category data questions (build 5, no code change)
 Apple's automated request (guideline 1.3, shown as Rejected, 2.1.0 App Completeness) asked about third-party analytics, advertising, sharing and other data. Answers checked against the code: no analytics or ads, story words only go to Anthropic after a grown-up agrees, the rest stays on our server. Notes now carry them and name Anthropic; "we do not keep the words" corrected (refused words 30 days, shared stories). Replied and resubmitted 17:57 UTC: version and 3 IAPs WAITING_FOR_REVIEW, outcome pending. Open: the privacy page and ConsentCard say Anthropic deletes within 30 days with no exception, but it can keep flagged content longer.
 Touched: store/review/notes.md, store/review/kids-1.3-answers.md, plans/2026-11-04-launch-1-0.md

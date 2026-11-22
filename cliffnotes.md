@@ -26,6 +26,8 @@ engineering shape: `plans/2026-09-22-launch-build.md`.
 | `apps/mobile`         | Expo shell (iPad first): WebView on the hosted studio, bridge, StoreKit 2 (EAS Update off since 1.0)            | `bunx tsc --noEmit`, `bun test`, `bun run sync-studio`, `eas build` / `eas update` (EAS project `@quickgame/squiggletale`)          |
 | `packages/shared/src` | dependency-free contracts: `brand.ts` (name, origin, bundle id), `packs.ts`, `api.ts` (studio ↔ server), `typed.ts` (typed-words charge rule), `bridge.ts` (studio ↔ shell) | imported by relative path from all three                                                                                    |
 
+| `store/`              | App Store work: `asc/` (App Store Connect API client `asc.ts`, listing `apply.ts`), `ads/` (Apple Ads Platform API client `ads.ts`, seed campaign `campaign.ts` + `launch.ts`; credentials in gitignored `.secrets/apple-ads/`), `marketing/` (preview, hero ad, vertical), `review/`, `screenshots/` | `bun store/asc/asc.ts GET <path>`, `bun store/ads/ads.ts me \| acls \| eligibility`, `bun store/ads/launch.ts --dry-run` |
+
 Deploy: root `Dockerfile` + `drydock.yaml` (kind ssr, Postgres) build the studio then `apps/web`; the Drydock project must be switched from the old static one.
 
 ## Run it
