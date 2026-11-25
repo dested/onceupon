@@ -115,6 +115,24 @@ const persistedSchema = z.object({
 
 const QUEUE_KEY = 'events.queue'
 
+/** The server's bound on a `code` prop (server/events.ts): ≤ 40 chars of this alphabet, or the event is dropped. */
+const CODE_MAX = 40
+const CODE_UNSAFE = /[^A-Za-z0-9_.:-]+/g
+
+/** A short code the server will always take: unsafe characters become '-', cut to 40, never empty. */
+export function eventCode(raw: string): string {
+  return raw.replace(CODE_UNSAFE, '-').slice(0, CODE_MAX) || 'unknown'
+}
+
+/**
+ * Every `code` prop goes through eventCode() here, in one place, so an error code that turns out to be
+ * a sentence (a StoreKit or shell message) still arrives instead of failing validation.
+ */
+function withSafeCode(props: object): object {
+  if (!('code' in props) || typeof props.code !== 'string') return props
+  return { ...props, code: eventCode(props.code) }
+}
+
 export class EventTracker {
   private queue: AppEventEnvelope[] = []
   /** Events tracked before the persisted seq is known; numbered on load. */
@@ -197,7 +215,7 @@ export class EventTracker {
         appSession: this._appSession,
         sessionId: opts?.sessionId === undefined ? this.storySession : opts.sessionId,
         kind,
-        props,
+        props: withSafeCode(props),
       }
       const make = (seq: number): unknown => ({ ...base, seq })
       if (!this.loaded) {

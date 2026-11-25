@@ -11,6 +11,7 @@ import {
   KEEPALIVE_MAX_BYTES,
   PERSIST_DEBOUNCE_MS,
   RATE_LIMITED_MIN_MS,
+  eventCode,
   safeErrorMessage,
   type SendOutcome,
 } from './track'
@@ -345,4 +346,30 @@ test('error messages never carry quoted text or our own interpolated messages', 
   )
   expect(safeErrorMessage('a story about a cat')).toBe('string')
   expect(safeErrorMessage(new RangeError('x'.repeat(500))).length).toBe(200)
+})
+
+test('code props always fit the server bound (<= 40 chars, safe alphabet)', async () => {
+  expect(eventCode('not-allowed')).toBe('not-allowed')
+  expect(
+    eventCode('The operation couldn’t be completed. (SKErrorDomain error 2.)').length <= 40
+  ).toBe(true)
+  expect(/^[A-Za-z0-9_.:-]*$/.test(eventCode('a b/c“d”'))).toBe(true)
+  expect(eventCode('')).toBe('unknown')
+  const t = new EventTracker({
+    send: () => Promise.resolve({ ok: true }),
+    canSend: () => false,
+    load: () => Promise.resolve(null),
+    save: () => Promise.resolve(),
+    now: () => 0,
+    later: () => () => undefined,
+    random: () => 0.5,
+    uuid: () => 'uid-12345678',
+  })
+  await t.load()
+  t.track('purchase', { action: 'fail', packId: 'pack_120', code: 'x'.repeat(80) + ' sentence' })
+  t.track('gift_redeem', { result: 'ok', code: null })
+  expect(t.pending().map((e) => e.props)).toEqual([
+    { action: 'fail', packId: 'pack_120', code: 'x'.repeat(40) },
+    { result: 'ok', code: null },
+  ])
 })
