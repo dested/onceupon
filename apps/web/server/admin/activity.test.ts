@@ -128,7 +128,15 @@ describe('timeline', () => {
     expect(p2.next).toBeNull()
     const ids = [...p1.events, ...p2.events].map((e) => e.id)
     expect(new Set(ids).size).toBe(TIMELINE_PAGE + 5)
-    expect([...ids].sort((x, y) => y - x)).toEqual(ids)
+    const ats = [...p1.events, ...p2.events].map((e) => e.at)
+    expect([...ats].sort().reverse()).toEqual(ats)
+
+    // A late arrival (backfill, offline queue) sits where it happened, not on top.
+    await prisma.event.create({
+      data: { uid: 'late', deviceId: d.id, source: 'server', kind: 'mic', at: new Date(t0 - 1000), props: { action: 'open' } },
+    })
+    const again = await timeline(timelineInput.parse({ deviceId: d.id }))
+    expect(again.events[0]?.kind).toBe('page_turn')
 
     const story = await timeline(timelineInput.parse({ deviceId: d.id, groups: ['money'] }))
     expect(story.events).toEqual([])

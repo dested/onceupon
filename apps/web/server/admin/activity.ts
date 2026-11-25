@@ -2,7 +2,9 @@
 //
 // Ids are the `event` table's autoincrement, so id order is arrival order. Live's first call returns
 // the newest rows; later calls pass `after` (the newest id the page holds) and get only what arrived
-// since, so the page appends instead of re-fetching. Timelines page backwards with `cursor`.
+// since, so the page appends instead of re-fetching. A device timeline reads in `at` order instead
+// (backfilled and offline-queued events land late but belong where they happened) and pages
+// backwards with an (at, id) keyset `cursor`.
 // BigInt ids leave as numbers (they stay far below 2^53) and dates as ISO strings (no transformer).
 
 import { z } from 'zod'
@@ -38,8 +40,8 @@ export const TIMELINE_PAGE = 200
 
 export const timelineInput = z.object({
   deviceId: z.string().min(1).max(64),
-  /** Only events older than this id (the previous page's `next`). Omit for the newest page. */
-  cursor: idCursor.nullish(),
+  /** Only events before this (at, id) point (the previous page's `next`). Omit for the newest page. */
+  cursor: z.object({ atMs: z.number().int().nonnegative(), id: idCursor }).nullish(),
   groups: z.array(eventGroupSchema).max(EVENT_GROUPS.length).optional(),
 })
 export type TimelineInput = z.infer<typeof timelineInput>
@@ -103,8 +105,8 @@ function kindsFor(groups: readonly EventGroup[]): string[] {
 }
 
 /** Event rows with their device and (for `draw` skips) the CallLog's masked words. */
-async function eventRows(where: Prisma.Sql[], order: 'asc' | 'desc', limit: number): Promise<EventRow[]> {
-  const dir = order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`
+async function eventRows(where: Prisma.Sql[], order: 'id' | 'at', limit: number): Promise<EventRow[]> {
+  const orderBy = order === 'id' ? Prisma.sql`e.id DESC` : Prisma.sql`e.at DESC, e.id DESC`
   const raw = await prisma.$queryRaw<unknown[]>`
     SELECT e.id, e.at, e.received_at, e.kind, e.source, e.device_id, d.code AS device_code, d.platform,
       e.session_id, e.app_version, e.props,
@@ -115,7 +117,7 @@ async function eventRows(where: Prisma.Sql[], order: 'asc' | 'desc', limit: numb
     LEFT JOIN call_log c
       ON e.kind = 'draw' AND e.props->>'outcome' = 'skip' AND c.id = e.props->>'callId'
     WHERE ${where.length ? Prisma.join(where, ' AND ') : Prisma.sql`true`}
-    ORDER BY e.id ${dir}
+    ORDER BY ${orderBy}
     LIMIT ${limit}`
   return z.array(dbRow).parse(raw).map(toRow)
 }
@@ -221,7 +223,7 @@ export async function live(input: LiveInput): Promise<LiveOut> {
   if (input.after !== undefined) where.push(Prisma.sql`e.id > ${BigInt(input.after)}`)
   else if (!code) where.push(Prisma.sql`e.at > ${new Date(Date.now() - FIRST_LOOK_DAYS * 86_400_000)}`)
 
-  const [rows, strip] = await Promise.all([eventRows(where, 'desc', input.limit + 1), liveStrip()])
+  const [rows, strip] = await Promise.all([eventRows(where, 'id', input.limit + 1), liveStrip()])
   const gap = input.after !== undefined && rows.length > input.limit
   const events = rows.slice(0, input.limit)
   return { events, cursor: events[0]?.id ?? input.after ?? null, gap, strip }
@@ -232,16 +234,20 @@ export async function live(input: LiveInput): Promise<LiveOut> {
 export interface TimelineOut {
   events: EventRow[]
   /** Pass as `cursor` for the next (older) page; null when this was the last. */
-  next: number | null
+  next: { atMs: number; id: number } | null
 }
 
 export async function timeline(input: TimelineInput): Promise<TimelineOut> {
   const where: Prisma.Sql[] = [Prisma.sql`e.device_id = ${input.deviceId}`]
   const g = groupFilter(input.groups)
   if (g) where.push(g)
-  if (input.cursor !== undefined && input.cursor !== null) where.push(Prisma.sql`e.id < ${BigInt(input.cursor)}`)
-  const rows = await eventRows(where, 'desc', TIMELINE_PAGE + 1)
+  const c = input.cursor
+  if (c) where.push(Prisma.sql`(e.at, e.id) < (${new Date(c.atMs)}, ${BigInt(c.id)})`)
+  const rows = await eventRows(where, 'at', TIMELINE_PAGE + 1)
   const events = rows.slice(0, TIMELINE_PAGE)
   const last = events[events.length - 1]
-  return { events, next: rows.length > TIMELINE_PAGE && last ? last.id : null }
+  return {
+    events,
+    next: rows.length > TIMELINE_PAGE && last ? { atMs: new Date(last.at).getTime(), id: last.id } : null,
+  }
 }
