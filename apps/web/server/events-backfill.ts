@@ -79,7 +79,8 @@ export async function backfillEvents(now = new Date()): Promise<BackfillResult> 
     SELECT 'draw:' || c.id, c.device_id, 'server', 'draw', c.session_id, c.created_at, ${now}::timestamp,
       jsonb_build_object(
         'callId', c.id,
-        'outcome', CASE WHEN c.error IS NOT NULL THEN 'error' WHEN c.skip THEN 'skip' ELSE 'drew' END,
+        -- a lone pass reply is about 4 output tokens: same cut as stages.ts DREW_SQL (over 8 = a drawing)
+        'outcome', CASE WHEN c.error IS NOT NULL THEN 'error' WHEN c.skip THEN 'skip' WHEN c.output_tokens <= 8 THEN 'pass' ELSE 'drew' END,
         'lines', c.lines,
         'error', left(c.error, 40),
         'firstTokenMs', c.first_token_ms,

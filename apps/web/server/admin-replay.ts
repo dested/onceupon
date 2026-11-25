@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import express, { type Request, type Response } from 'express'
 import { fromNodeHeaders } from 'better-auth/node'
 import { auth } from './auth'
-import { adminEmails } from './env'
+import { isAdminEmail } from './trpc'
 import { prisma } from './prisma'
 import { log } from './logger'
 import { RETENTION } from './retention'
@@ -27,7 +27,7 @@ import type { PublicShare, SharedRecord } from '../../../packages/shared/src/api
 /** The rule `adminProcedure` (server/trpc.ts) applies: a better-auth session on the admin allow-list. */
 export async function isAdminRequest(req: Request): Promise<boolean> {
   const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
-  return session !== null && adminEmails.includes(session.user.email.toLowerCase())
+  return session !== null && isAdminEmail(session.user.email)
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

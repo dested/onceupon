@@ -38,7 +38,7 @@ describe('events backfill', () => {
       },
     })
     const c = await prisma.callLog.create({
-      data: { deviceId: d.id, sessionId: s.id, model: 'claude-haiku-5-5', dialect: 'kit', lines: 3, totalMs: 900, createdAt: new Date('2026-11-01T10:00:20Z') },
+      data: { deviceId: d.id, sessionId: s.id, model: 'claude-haiku-5-5', dialect: 'kit', lines: 3, outputTokens: 120, totalMs: 900, createdAt: new Date('2026-11-01T10:00:20Z') },
     })
     await prisma.callLog.create({
       data: { deviceId: d.id, sessionId: s.id, model: 'claude-haiku-5-5', dialect: 'kit', error: 'aborted' },

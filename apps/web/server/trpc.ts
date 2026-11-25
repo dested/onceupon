@@ -41,9 +41,14 @@ export const limitedProcedure = (bucket: Bucket) =>
     return next({ ctx })
   })
 
+/** The admin allow-list rule, shared by adminProcedure and the admin's plain express routes (admin-replay.ts). */
+export function isAdminEmail(email: string): boolean {
+  return adminEmails.includes(email.toLowerCase())
+}
+
 /** Signed in AND on the admin allow-list; every admin-portal procedure uses this. */
 export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
-  if (!adminEmails.includes(ctx.session.user.email.toLowerCase())) {
+  if (!isAdminEmail(ctx.session.user.email)) {
     throw new TRPCError({ code: 'FORBIDDEN' })
   }
   return next({ ctx })
