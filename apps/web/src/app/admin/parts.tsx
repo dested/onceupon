@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { StickerButton, type Tone } from '~/components/paper'
 import { Sparkline } from './charts'
+import { count } from './format'
 
 /** The slice of a react-query result AsyncBlock needs — kept structural so the tRPC error type
  * (TRPCClientErrorLike, not Error) does not have to match a UseQueryResult error generic. */
@@ -276,6 +277,32 @@ export function Pill({ children, tone = 'paper' }: { children: ReactNode; tone?:
   return (
     <span className={`inline-block rounded-full border-2 border-ink px-2 py-0.5 font-hand text-sm leading-none ${bg[tone]}`}>
       {children}
+    </span>
+  )
+}
+
+/** Device codes linking to their People page, first `max` then a count of the rest. */
+export function DeviceLinks({
+  devices,
+  total,
+  max = 12,
+}: {
+  devices: { deviceId: string; code: string }[]
+  total?: number
+  max?: number
+}) {
+  const rest = (total ?? devices.length) - Math.min(max, devices.length)
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {devices.slice(0, max).map((d) => (
+        <Link
+          key={d.deviceId}
+          to={`/admin/people/${d.deviceId}`}
+          className="font-scrawl text-[15px] text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
+          {d.code}
+        </Link>
+      ))}
+      {rest > 0 && <span className="font-hand text-sm text-ink-soft">+{count(rest)}</span>}
     </span>
   )
 }

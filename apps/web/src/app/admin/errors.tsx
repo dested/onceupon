@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTRPC } from '~/lib/trpc'
 import { PageHeader } from './layout'
-import { AsyncBlock, DataTable, RangePicker, Section, StatTile, useDays, type Column } from './parts'
+import { AsyncBlock, DataTable, DeviceLinks, RangePicker, Section, StatTile, useDays, type Column } from './parts'
 import { LineChart, SERIES_COLORS } from './charts'
 import { count, dayLabel, ms, percent, relative } from './format'
-import { DeviceLinks } from './funnel'
 import type { ErrorsOut } from '../../../server/admin/errors'
 
 type CallGroup = ErrorsOut['calls']['byCode'][number]

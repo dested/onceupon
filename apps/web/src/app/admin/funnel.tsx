@@ -2,51 +2,16 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTRPC } from '~/lib/trpc'
 import { PageHeader } from './layout'
-import { AsyncBlock, DataTable, Empty, RangePicker, Section, StatTile, useDays, type Column } from './parts'
+import { AsyncBlock, DataTable, DeviceLinks, Empty, RangePicker, Section, StatTile, useDays, type Column } from './parts'
 import { SERIES_COLORS } from './charts'
-import { count, dayLabel, percent, shortDate } from './format'
+import { count, dayLabel, duration, percent, shortDate } from './format'
 import { Chip } from './event-row'
 import type { FunnelCohortOut, FunnelOut, FunnelStepOut } from '../../../server/admin/funnel'
 
 const PLATFORMS = ['ios', 'web', 'all'] as const
 type PlatformChoice = (typeof PLATFORMS)[number]
-const PLATFORM_LABEL: Record<PlatformChoice, string> = { ios: 'iPad', web: 'web', all: 'all platforms' }
+const PLATFORM_LABEL: Record<PlatformChoice, string> = { ios: 'iOS', web: 'web', all: 'all platforms' }
 const isPlatform = (v: string | null): v is PlatformChoice => PLATFORMS.some((p) => p === v)
-
-/** Seconds -> "40 s" / "5 min" / "3.2 h" / "2.5 d". */
-export function duration(sec: number | null): string {
-  if (sec === null) return '—'
-  if (sec < 90) return `${Math.round(sec)} s`
-  if (sec < 90 * 60) return `${Math.round(sec / 60)} min`
-  if (sec < 36 * 3600) return `${(sec / 3600).toFixed(1).replace(/\.0$/, '')} h`
-  return `${(sec / 86400).toFixed(1).replace(/\.0$/, '')} d`
-}
-
-/** Device codes linking to their People page, first `max` then a count of the rest. */
-export function DeviceLinks({
-  devices,
-  total,
-  max = 12,
-}: {
-  devices: { deviceId: string; code: string }[]
-  total?: number
-  max?: number
-}) {
-  const rest = (total ?? devices.length) - Math.min(max, devices.length)
-  return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {devices.slice(0, max).map((d) => (
-        <Link
-          key={d.deviceId}
-          to={`/admin/people/${d.deviceId}`}
-          className="font-scrawl text-[15px] text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
-          {d.code}
-        </Link>
-      ))}
-      {rest > 0 && <span className="font-hand text-sm text-ink-soft">+{count(rest)}</span>}
-    </span>
-  )
-}
 
 function StepBars({ steps }: { steps: FunnelStepOut[] }) {
   return (

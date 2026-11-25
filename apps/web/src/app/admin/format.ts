@@ -70,6 +70,8 @@ export function microsToCents(micros: number): number {
 }
 
 const DATE_FMT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+// Day keys are UTC days (YYYY-MM-DD): format them in UTC or a browser west of UTC shows the day before.
+const DAY_FMT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const DATETIME_FMT = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
@@ -91,7 +93,7 @@ export function dateTime(iso: string): string {
 export function dayLabel(day: string): string {
   const [y, m, d] = day.split('-').map(Number)
   if (!y || !m || !d) return day
-  return DATE_FMT.format(new Date(Date.UTC(y, m - 1, d)))
+  return DAY_FMT.format(new Date(Date.UTC(y, m - 1, d)))
 }
 
 /** ISO string -> "3 days ago" / "just now". */
@@ -107,4 +109,13 @@ export function relative(iso: string): string {
   const day = Math.round(hr / 24)
   if (day < 30) return `${day}d ago`
   return shortDate(iso)
+}
+
+/** Seconds -> "40 s" / "5 min" / "3.2 h" / "2.5 d". */
+export function duration(sec: number | null): string {
+  if (sec === null) return '—'
+  if (sec < 90) return `${Math.round(sec)} s`
+  if (sec < 90 * 60) return `${Math.round(sec / 60)} min`
+  if (sec < 36 * 3600) return `${(sec / 3600).toFixed(1).replace(/\.0$/, '')} h`
+  return `${(sec / 86400).toFixed(1).replace(/\.0$/, '')} d`
 }

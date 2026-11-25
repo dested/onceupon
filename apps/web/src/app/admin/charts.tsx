@@ -67,6 +67,23 @@ export function LineChart({
 
   const xTicks = tickIndexes(n)
 
+  // Direct end labels, nudged apart so series that end close together (e.g. all near zero) stay readable.
+  const LABEL_GAP = 14
+  const endLabelY = new Map<string, number>()
+  {
+    const ends = series
+      .map((s) => ({ key: s.key, y: y(points.length ? (points[points.length - 1]?.values[s.key] ?? 0) : 0) }))
+      .sort((a, b) => a.y - b.y)
+    for (let i = 1; i < ends.length; i++) {
+      const prev = ends[i - 1]
+      const cur = ends[i]
+      if (prev && cur && cur.y - prev.y < LABEL_GAP) cur.y = prev.y + LABEL_GAP
+    }
+    const last = ends[ends.length - 1]
+    const overflow = last ? last.y - bottom : 0
+    for (const e of ends) endLabelY.set(e.key, overflow > 0 ? e.y - overflow : e.y)
+  }
+
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -89,6 +106,7 @@ export function LineChart({
       <line x1={left} y1={bottom} x2={right} y2={bottom} stroke={BASELINE} strokeWidth={1.5} />
 
       {series.map((s) => {
+        const labelY = endLabelY.get(s.key) ?? 0
         const d = points
           .map((p, i) => `${i === 0 ? 'M' : 'L'} ${x(i).toFixed(1)} ${y(p.values[s.key] ?? 0).toFixed(1)}`)
           .join(' ')
@@ -101,7 +119,7 @@ export function LineChart({
                 <circle cx={x(n - 1)} cy={y(lastVal)} r={3.5} fill={s.color} />
                 <text
                   x={right + 8}
-                  y={y(lastVal)}
+                  y={labelY}
                   dominantBaseline="middle"
                   className="font-hand"
                   fontSize={12}
