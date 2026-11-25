@@ -1,6 +1,27 @@
 # Squiggletale 1.0.0: App Privacy answers
 
-Status: draft (store lane, 2026-11-04). The API has no endpoint for these, so Sal clicks them in App Store Connect
+## Change for the live admin (2026-11-25)
+
+The live admin (`plans/2026-11-24-live-admin.md`) adds app events (screens, story start and end, the grown-up card,
+purchases tried, errors), a word-free copy of each picture, and the Apple Ads source of an install. In App Store
+Connect → Squiggletale → App Privacy → Edit, **add three data types** and leave the five below as they are:
+
+| Data type | Purposes (tick only these) | Linked to the user? | Used for tracking? |
+| --- | --- | --- | --- |
+| Diagnostics → Crash Data | App Functionality, Analytics | Yes | No |
+| Diagnostics → Other Diagnostic Data | App Functionality, Analytics | Yes | No |
+| Usage Data → Advertising Data | Analytics | Yes | No |
+
+Why: `js_error` events are crash data; `draw_error`, `ears` errors and request timings are other diagnostic data;
+the AdServices attribution (campaign, ad group, keyword ids, conversion type) stored on the device row is
+advertising data used only to see which ads work (Analytics, never targeting; no IDFA, no ATT, Apple's own
+attribution). Product Interaction already covers the other events, and Other User Content already covers the
+word-free pictures (`CallLog.picture`). The card then reads: Data Linked to You: Identifiers, Purchases, User
+Content, Usage Data, Diagnostics. Data Used to Track You: none.
+
+## The original 1.0.0 answers
+
+Status: published (store lane, 2026-11-04; changed 2026-11-25 above). The API has no endpoint for these, so Sal clicks them in App Store Connect
 → Squiggletale → App Privacy. Derived from what the code sends: `packages/shared/src/api.ts` (every studio → server
 call), `apps/web/prisma/schema.prisma` (what the server keeps), `apps/web/server/**`, `apps/mobile/app.config.ts`
 and the privacy page `apps/web/src/app/privacy.tsx` (updated 2026-11-04).
@@ -37,8 +58,9 @@ none.
 
 - **Device ID.** The app makes a random install id and gets a device token at `device.register`; the server keeps
   the device row (balance, minutes history, consent, platform, app version, App Store storefront). It is the
-  device's account, so it is linked. Not the advertising identifier: no IDFA, no ATT, no AdServices token in 1.0
-  (`src/boot.ts`, decisions 2026-11-04).
+  device's account, so it is linked. Not the advertising identifier: no IDFA, no ATT. (1.0 sent no AdServices
+  token; from 2026-11-25 the studio sends it once per install and the server keeps Apple's answer: see the change
+  above.)
 - **Purchase History.** `iap.verify` / `iap.restore` send Apple's signed transaction; the server keeps pack,
   amount and Apple transaction ids per device (`Purchase`), kept for accounting.
 - **Audio Data.** Only when a grown-up shares a story with voice (`share.create` with `voice`, which needs the
@@ -59,7 +81,8 @@ none.
   it is not location. IP addresses are used in memory for rate limits and not stored.
 - **Contact Info.** The app asks for no name, email or phone. Gift codes bought with an email are on the website
   (Stripe), not in the app; the app hides gift codes in 1.0.
-- **Diagnostics.** No crash reporter or analytics SDK. Request timings are measured on our server.
+- **Diagnostics.** No crash reporter or analytics SDK. Request timings are measured on our server. (From
+  2026-11-25 the app reports its own errors to our server: collected, see the change above.)
 - **User ID.** No accounts.
 - **Photos or Videos.** The app neither reads nor writes Photos in 1.0 (Save video was dropped 2026-11-05).
 
