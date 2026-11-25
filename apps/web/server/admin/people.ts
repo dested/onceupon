@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { prisma } from '../prisma'
 import {
+  DREW_SQL,
   FUNNEL,
   MILESTONE_LABEL,
   OUTCOMES,
@@ -21,8 +22,6 @@ import { platformSchema } from './activity'
 
 // ---------------------------------------------------------------- shared SQL
 
-/** A real drawing. Mirrors stages.ts `DREW_SQL` (not exported there) on a `call_log c`. */
-const DREW = Prisma.sql`c.error IS NULL AND c.skip = false AND c.output_tokens > 8`
 /** Real money: App Store sandbox (TestFlight, App Review) is not money. Mirrors admin-queries REAL_MONEY. */
 const REAL_MONEY = Prisma.sql`p.refunded_at IS NULL AND (p.channel <> 'iap' OR p.environment = 'Production')`
 
@@ -154,7 +153,7 @@ function aggregates(where: Prisma.Sql): Prisma.Sql {
       SELECT count(*)::int AS stories, COALESCE(sum(x.charged_sec), 0)::int AS charged_sec, max(x.last_beat_at) AS last_beat
       FROM story_session x WHERE x.device_id = d.id) s ON true
     LEFT JOIN LATERAL (
-      SELECT (count(*) FILTER (WHERE ${DREW}))::int AS pictures, (count(*) FILTER (WHERE c.skip))::int AS refusals,
+      SELECT (count(*) FILTER (WHERE ${DREW_SQL}))::int AS pictures, (count(*) FILTER (WHERE c.skip))::int AS refusals,
         round(COALESCE(sum(c.cost_micros), 0) / 10000.0)::int AS spend_cents, max(c.created_at) AS last_call
       FROM call_log c WHERE c.device_id = d.id) cl ON true
     LEFT JOIN LATERAL (SELECT max(e.at) AS last_event FROM event e WHERE e.device_id = d.id) ev ON true
@@ -279,7 +278,7 @@ export async function device(deviceId: string) {
       SELECT s.id, s.status, s.ears_vendor, s.end_reason, s.charged_sec, s.listened_ms, s.typed_sec,
         s.started_at, s.last_beat_at, s.ended_at,
         count(c.id)::int AS calls,
-        (count(c.id) FILTER (WHERE ${DREW}))::int AS drew,
+        (count(c.id) FILTER (WHERE ${DREW_SQL}))::int AS drew,
         (count(c.id) FILTER (WHERE c.error IS NULL AND c.skip = false AND c.output_tokens <= 8))::int AS pass,
         (count(c.id) FILTER (WHERE c.error IS NULL AND c.skip))::int AS skip,
         (count(c.id) FILTER (WHERE c.error IS NOT NULL))::int AS error,

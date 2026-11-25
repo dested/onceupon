@@ -27,8 +27,8 @@ export const MILESTONE_LABEL: Record<Milestone, string> = {
   paid: 'Bought minutes',
 }
 
-/** A real drawing: no error, not refused, more than a one-word `pass` line. */
-const DREW_SQL = Prisma.sql`c.error IS NULL AND c.skip = false AND c.output_tokens > 8`
+/** A real drawing on a `call_log c`: no error, not refused, more than a one-word `pass` line. */
+export const DREW_SQL = Prisma.sql`c.error IS NULL AND c.skip = false AND c.output_tokens > 8`
 /** "Came back": a story or an app open at least this long after the device first appeared. */
 const RETURN_AFTER = Prisma.sql`interval '6 hours'`
 

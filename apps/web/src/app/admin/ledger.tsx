@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { inferRouterOutputs } from '@trpc/server'
 import { useTRPC } from '~/lib/trpc'
@@ -20,7 +21,9 @@ export function LedgerPage() {
   const [submitted, setSubmitted] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(0)
-  const [selected, setSelected] = useState<string | null>(null)
+  // `?device=<id>` (linked from the People device page) opens that device's ledger straight away.
+  const [params] = useSearchParams()
+  const [selected, setSelected] = useState<string | null>(params.get('device'))
 
   const listInput = { q: submitted, filter, page }
   const list = useQuery(trpc.admin.ledger.devices.queryOptions(listInput, { placeholderData: keepPreviousData }))
