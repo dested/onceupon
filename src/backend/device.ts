@@ -110,10 +110,18 @@ async function pull(): Promise<void> {
 
 let retryTimer = 0
 let pendingChecked = false
+const readyListeners = new Set<() => void>()
+
+/** Run `fn` every time the device connects (token known, state pulled): event flush, attribution. */
+export function onDeviceReady(fn: () => void): () => void {
+  readyListeners.add(fn)
+  return () => readyListeners.delete(fn)
+}
 
 function connected(): void {
   window.clearTimeout(retryTimer)
   appStore.set({ online: true, deviceTrouble: false })
+  for (const fn of readyListeners) fn()
   // Once per launch, with a device token: credit and finish any purchase a crash left open.
   if (!pendingChecked) {
     pendingChecked = true
@@ -197,15 +205,48 @@ export async function setShareVoice(on: boolean): Promise<void> {
   applyDeviceState(state)
 }
 
-/** Apple AdServices attribution, once per install (native only). Best-effort; never throws. */
+let shellVersionPromise: Promise<string | null> | null = null
+
+/** The native shell's version, "1.0.0 (5)"; null on the web or when the shell doesn't answer. */
+export function shellVersion(): Promise<string | null> {
+  if (!NATIVE) return Promise.resolve(null)
+  shellVersionPromise ??= bridgeCall('device.info', {}).then(
+    (info) => `${info.appVersion} (${info.buildNumber})`,
+    () => null
+  )
+  return shellVersionPromise
+}
+
+/** Apple holds a fresh install's record back for a while and answers 404 meanwhile (the server keeps that as pending). */
+const ATTRIBUTION_SETTLED_MS = 60 * 60_000
+/** AdServices tokens live 24 h; after that a resend can't help. */
+const ATTRIBUTION_GIVE_UP_MS = 24 * 60 * 60_000
+let attributionTried = false
+
+/**
+ * Apple AdServices attribution (native only), at most once per launch, once the device is registered.
+ * `device.attribution` answers `{ ok: true }` whether the server stored an answer or kept a too-early
+ * 404 as pending, so the studio keeps sending on later launches until a send lands at least an hour
+ * after its first one (Apple has answered for real by then), and gives up 24 h after the first send.
+ * The server ignores a resend once it has an answer. Best-effort; never throws.
+ */
 export async function sendAttributionOnce(): Promise<void> {
-  if (!NATIVE) return
-  const done = await getKv('attributionSent')
-  if (done) return
+  if (!NATIVE || attributionTried) return
+  attributionTried = true
   try {
+    if (await getKv('attributionSent')) return
+    const now = Date.now()
+    const firstRaw = await getKv('attributionFirstAt')
+    const firstAt = firstRaw !== null && Number.isFinite(Number(firstRaw)) ? Number(firstRaw) : null
+    if (firstAt !== null && now - firstAt > ATTRIBUTION_GIVE_UP_MS) {
+      await setKv('attributionSent', '1')
+      return
+    }
+    if (firstAt === null) await setKv('attributionFirstAt', String(now))
     const { token } = await bridgeCall('attribution.token', {})
-    if (token) await api('device.attribution', { token })
-    await setKv('attributionSent', '1')
+    if (!token) return
+    await api('device.attribution', { token })
+    if (firstAt !== null && now - firstAt >= ATTRIBUTION_SETTLED_MS) await setKv('attributionSent', '1')
   } catch {
     // try again next launch
   }

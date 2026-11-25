@@ -62,7 +62,12 @@ function headers(): Record<string, string> {
   return h
 }
 
-export async function api<K extends ApiName>(name: K, input: ApiInput<K>): Promise<ApiOutput<K>> {
+export interface ApiOpts {
+  /** Let the request outlive the page (background, pagehide). Bodies must stay under ~64 KiB. */
+  keepalive?: boolean
+}
+
+export async function api<K extends ApiName>(name: K, input: ApiInput<K>, opts?: ApiOpts): Promise<ApiOutput<K>> {
   // Boot no longer waits for registration, so early calls wait for the token instead of going out bare.
   if (name !== 'device.register') await deviceTokenSettled()
   let res: Response
@@ -71,6 +76,7 @@ export async function api<K extends ApiName>(name: K, input: ApiInput<K>): Promi
       method: 'POST',
       headers: headers(),
       body: JSON.stringify(input),
+      keepalive: opts?.keepalive === true,
     })
   } catch {
     throw new ApiError(0, 'upstream', 'offline')

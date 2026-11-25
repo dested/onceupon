@@ -1,4 +1,5 @@
 import { api, ApiError } from './api'
+import { clearStorySession, setStorySession } from './track'
 import type {
   ApiErrorCode,
   EarsToken,
@@ -59,6 +60,7 @@ export class StoryMeter {
     const promise = (async (): Promise<SessionStart> => {
       const start = await api('session.start', { storyId: this.storyId, ears })
       this._sessionId = start.sessionId
+      if (!this.stopped) setStorySession(start.sessionId)
       this._remainingSec = start.remainingSec
       this._ears = start.ears
       this.handlers.onRemaining(start.remainingSec)
@@ -186,6 +188,7 @@ export class StoryMeter {
     const ms = Math.round(this.unsentMs)
     this.unsentMs = 0
     if (!sessionId) return
+    clearStorySession(sessionId)
     try {
       const res = await api('session.stop', { sessionId, listeningMs: ms, ended })
       this._remainingSec = res.remainingSec
