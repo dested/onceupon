@@ -6,8 +6,10 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export const RETENTION = {
   /** Masked words the crayon refused to draw. */
   skipWordsDays: 30,
-  /** Model call logs and story sessions (no words). */
+  /** Model call logs (with their word-free `picture`) and story sessions (no words). */
   callLogDays: 180,
+  /** Analytics events (no words: server/events.ts). */
+  eventDays: 180,
   sessionDays: 180,
   /** App Store notification payloads. */
   appleNotificationDays: 180,
@@ -21,6 +23,26 @@ export interface RetentionResult {
   sessionsDeleted: number
   appleNotificationsDeleted: number
   devicesDeleted: number
+  eventsDeleted: number
+}
+
+/** Old events go in batches of this many rows, so a large backlog never becomes one giant delete. */
+const EVENT_DELETE_BATCH = 5000
+
+/** Delete events older than `before`, a batch at a time. */
+async function deleteOldEvents(before: Date): Promise<number> {
+  let total = 0
+  for (;;) {
+    const batch = await prisma.event.findMany({
+      where: { at: { lt: before } },
+      select: { id: true },
+      take: EVENT_DELETE_BATCH,
+    })
+    if (batch.length === 0) return total
+    const res = await prisma.event.deleteMany({ where: { id: { in: batch.map((e) => e.id) } } })
+    total += res.count
+    if (batch.length < EVENT_DELETE_BATCH) return total
+  }
 }
 
 /** One pass of the daily retention job. `now` is injectable for the tests. */
@@ -42,7 +64,10 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     where: { balanceSec: { lte: 0 }, comped: false, lastSeenAt: { lt: ago(RETENTION.idleDeviceDays) } },
   })
 
+  const events = await deleteOldEvents(ago(RETENTION.eventDays))
+
   return {
+    eventsDeleted: events,
     skipWordsCleared: skip.count,
     callLogsDeleted: calls.count,
     sessionsDeleted: sessions.count,

@@ -66,8 +66,17 @@ describe('retention (V-22)', () => {
     const idleWithMinutes = await newDevice()
     await prisma.device.update({ where: { id: idleWithMinutes.id }, data: { lastSeenAt: old(600) } })
 
+    await prisma.event.createMany({
+      data: [
+        { uid: 'old-event', deviceId: d.id, source: 'server', kind: 'grant', at: old(200), props: {} },
+        { uid: 'new-event', deviceId: d.id, source: 'server', kind: 'grant', at: old(10), props: {} },
+      ],
+    })
+
     const r = await runRetention(now)
+    expect(await prisma.event.count({ where: { uid: { in: ['old-event', 'new-event'] } } })).toBe(1)
     expect(r).toEqual({
+      eventsDeleted: 1,
       skipWordsCleared: 1,
       callLogsDeleted: 1,
       sessionsDeleted: 1,
