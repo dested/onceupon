@@ -190,6 +190,8 @@ export function serverEventRow<K extends ServerEventKind>(
     kind,
     sessionId: opts.sessionId ?? null,
     at: opts.at ?? new Date(),
+    // Explicit, never the column default: CURRENT_TIMESTAMP follows the DB session's time zone.
+    receivedAt: new Date(),
     props: parsed.data,
   }
 }
