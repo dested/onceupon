@@ -6,6 +6,7 @@ import * as http from 'node:http'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appApiRouter } from './server/app-api'
+import { adminReplayRouter } from './server/admin-replay'
 import { auth } from './server/auth'
 import { corsOrigins, env } from './server/env'
 import { startJobs } from './server/jobs'
@@ -86,6 +87,8 @@ async function createServer() {
   app.use('/api/app', appApiRouter)
   // Public share player + assets (no token).
   app.use('/api/share', shareRouter)
+  // The admin's story replay (word-free pictures; admin session required).
+  app.use('/api/admin', adminReplayRouter())
 
   app.use(
     '/api/trpc',
