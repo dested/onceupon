@@ -1,6 +1,6 @@
 # Squiggletale — cliffnotes
 
-> Living map of the project. Read first, every task. Last updated: 2026-10-03 (Whistle ears + ears picker)
+> Living map of the project. Read first, every task. Last updated: 2026-11-25 (live admin: events, word-free pictures, Live/People/Funnel/Acquisition/Errors)
 
 ## What it is
 
@@ -188,10 +188,16 @@ scripts/                   one-off dev scripts (author-intro.ts: intro page draw
 | share links and the share page       | `apps/web/server/{shares,share-routes}.ts`, page `apps/web/src/app/share.tsx`, player `src/ui/SharePlayer.tsx`, client `src/backend/share.ts` |
 | the drawing relay / ears tokens      | `apps/web/server/{relay,ears}.ts`; studio side `src/backend/relay-provider.ts`, `session.ts` `startListening`   |
 | app-API rate limits                  | `apps/web/server/rate-limit.ts`: in-memory per-IP fixed windows (first X-Forwarded-For hop): device.register 10/h, `/api/app/*` 300/min (draw exempt), share.create 20/h, shop/gift checkout + redeemOnWeb 10/min; over → 429 `cap` |
-| what the server deletes and when     | `apps/web/server/retention.ts` (daily, `jobs.ts`): skipWords nulled after 30 d; CallLog, closed StorySession, AppleNotification deleted after 180 d; devices unseen 548 d with balance ≤ 0 and not comped deleted (their Purchase rows stay, deviceId null) |
+| what the server deletes and when     | `apps/web/server/retention.ts` (daily, `jobs.ts`): skipWords nulled after 30 d; CallLog (with its picture), Event, closed StorySession, AppleNotification deleted after 180 d; devices unseen 548 d with balance ≤ 0 and not comped deleted (their Purchase rows stay, deviceId null) |
 | which prompts the relay forwards     | `apps/web/server/prompt-allowlist.ts`: sha256 of the system prompt must be in the hidden Flag row `knownPromptHashes`; each production boot hashes `src/llm/{kit,sketch}/prompt.ts` and upserts, so every prompt that ever ran stays accepted (prompt edits need no server change); only the production deploy writes the row, dev servers and scripts keep boot hashes in memory |
 | server flags (admin → Settings)      | `apps/web/server/flags.ts` defaults, DB-overridable: `model` (paying/comped devices), `freeModel` (everyone else), freeFirstStorySec 300, weeklyFreeSec 180, silenceNudgeMs 30000, silenceEndMs 60000, dailySpendStopCents 7500 (free devices get 503 paused above it), cloudEars false (never on iOS) |
 | admin portal                         | `apps/web/server/routers/admin.ts` + `admin-queries.ts`, pages `apps/web/src/app/admin/*`                        |
+| live admin (Live, People, device page, Funnel, Acquisition, Errors, Overview strip) | plan `plans/2026-11-24-live-admin.md`; server reads `apps/web/server/admin/{activity,people,describe,funnel,acquisition,errors,now}.ts` behind `routers/admin-{activity,insights}.ts`; pages `apps/web/src/app/admin/{live,people,device,funnel,acquisition,errors}.tsx` (+ `event-row`, `story-replay`); routes `/admin/live`, `/admin/people`, `/admin/people/:deviceId`, `/admin/funnel`, `/admin/acquisition`, `/admin/errors` |
+| analytics events (what people do, never words) | kinds + props `packages/shared/src/events.ts` (one `event` table); studio queue `src/backend/track.ts` (`track()`, hosted only, flushes `events.track`); server zod + writers `apps/web/server/events.ts` (`recordServerEvent`, `ingestAppEvents`); one-line text per kind `server/admin/describe.ts` (exhaustive); history backfill `server/events-backfill.ts` (once at boot, hidden Flag `eventsBackfilled`) |
+| how far a device got (funnel stages) | `apps/web/server/admin/stages.ts` (`FUNNEL`, `OUTCOMES`, `deviceMilestones`, `DREW_SQL`): the one definition for People, Funnel and Acquisition |
+| word-free pictures + admin replay    | `apps/web/server/picture.ts` (`stripWords`: `say` dropped, quotes blanked, every non-drawing word → session-keyed token) fills `CallLog.picture` in `relay.ts`; `GET /api/admin/replay/:sessionId` (`server/admin-replay.ts`) → the studio player at `/app/?player=admin:<sessionId>&embed=1` |
+| Apple Ads attribution                | studio `sendAttributionOnce()` (`src/backend/device.ts`, retried per launch for 24 h) → `device.attribution` → `apps/web/server/attribution.ts` (flag `attributionOn`, 404 in the first hour = pending) → `Device.attribution` + `attribution` event; names/spend typed in Admin → Acquisition (hidden Flag `adLabels`) |
+| admin dev data                       | `apps/web/scripts/seed-admin.ts` (localhost only; `--live` streams events) into a local DB, e.g. `onceupon_admin` |
 | website pages and copy               | `apps/web/src/app/*.tsx` (routes in `site-routes.tsx`), components `components/paper.tsx`, `site-parts.tsx`      |
 | the app name / origin / bundle id    | `packages/shared/src/brand.ts` (mirrored by hand in `apps/mobile/app.config.ts` and `apps/web/index.html`)        |
 | the Expo shell (WebView, IAP, EAS)   | `apps/mobile/src/{App,StudioWebView}.tsx`, `studio-source.ts`, `app.config.ts`, `eas.json`                        |
