@@ -37,7 +37,47 @@ interface Ready {
   totalMs: number
 }
 
-type LoadState = { k: 'loading' } | { k: 'gone' } | { k: 'ready'; data: Ready }
+/** Why the player has nothing to show: a share that's gone, or an admin replay it can't open. */
+type Gone = 'gone' | 'signin' | 'nopicture' | 'error'
+type LoadState = { k: 'loading' } | { k: 'gone'; why: Gone } | { k: 'ready'; data: Ready }
+
+const GONE_TEXT: Record<Gone, string> = {
+  gone: 'This story has gone back on the shelf',
+  signin: 'Sign in to the admin first',
+  nopicture: 'No picture for this story',
+  error: "Couldn't open this story",
+}
+
+/** What the player shows: a public share, or (`admin:<sessionId>`) one story's picture for the admin. */
+export type PlayerSource = { k: 'share'; id: string } | { k: 'admin'; sessionId: string }
+
+export function parsePlayerParam(param: string): PlayerSource {
+  return param.startsWith('admin:')
+    ? { k: 'admin', sessionId: param.slice('admin:'.length) }
+    : { k: 'share', id: param }
+}
+
+class LoadError extends Error {
+  constructor(readonly why: Gone) {
+    super(why)
+  }
+}
+
+/** GET the PublicShare behind a source. The admin replay rides the admin's cookie and counts no views. */
+async function fetchShare(source: PlayerSource): Promise<z.infer<typeof publicShareSchema>> {
+  const res =
+    source.k === 'admin'
+      ? await fetch(`${API_ORIGIN}/api/admin/replay/${encodeURIComponent(source.sessionId)}`, {
+          credentials: 'include',
+        })
+      : await fetch(`${API_ORIGIN}/api/share/${source.id}`)
+  if (!res.ok) {
+    if (source.k === 'admin' && res.status === 401) throw new LoadError('signin')
+    if (source.k === 'admin' && res.status === 404) throw new LoadError('nopicture')
+    throw new LoadError(source.k === 'admin' ? 'error' : 'gone')
+  }
+  return publicShareSchema.parse(await res.json())
+}
 
 function voiceTotalMs(record: StoryRecord): number {
   return record.voice ? record.voice.clips.reduce((m, c) => Math.max(m, c.t + c.ms), 0) : 0
@@ -167,8 +207,14 @@ function useRecordPlayer(record: StoryRecord | null, voice: VoicePlayer | null) 
   return { canvasRef, playing, caption, pos, len, play, resume, pause, again }
 }
 
-/** `index.html?player=<id>`: the public story player behind every share link (phone-first). */
-export function SharePlayer({ shareId }: { shareId: string }) {
+/**
+ * `index.html?player=<id>`: the public story player behind every share link (phone-first).
+ * `?player=admin:<sessionId>`: the admin's replay of one story's picture (no title, no install link).
+ */
+export function SharePlayer({ source }: { source: PlayerSource }) {
+  const shareId = source.k === 'share' ? source.id : null
+  const admin = source.k === 'admin'
+  const sourceKey = source.k === 'share' ? source.id : `admin:${source.sessionId}`
   const [state, setState] = useState<LoadState>({ k: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [started, setStarted] = useState(false)
@@ -185,20 +231,16 @@ export function SharePlayer({ shareId }: { shareId: string }) {
               k: 'ready',
               data: { childName: null, record, hasVoice: false, voiceUrl: null, voiceMime: null, totalMs: 0 },
             }
-          : { k: 'gone' }
+          : { k: 'gone', why: 'gone' }
       )
       return
     }
-    fetch(`${API_ORIGIN}/api/share/${shareId}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`share ${res.status}`)
-        return publicShareSchema.parse(await res.json())
-      })
+    fetchShare(source)
       .then((share) => {
         if (cancelled) return
         const record = parseStoryRecord(share.record)
         if (!record) {
-          setState({ k: 'gone' })
+          setState({ k: 'gone', why: admin ? 'error' : 'gone' })
           return
         }
         setState({
@@ -213,13 +255,15 @@ export function SharePlayer({ shareId }: { shareId: string }) {
           },
         })
       })
-      .catch(() => {
-        if (!cancelled) setState({ k: 'gone' })
+      .catch((e: unknown) => {
+        if (!cancelled)
+          setState({ k: 'gone', why: e instanceof LoadError ? e.why : admin ? 'error' : 'gone' })
       })
     return () => {
       cancelled = true
     }
-  }, [shareId, attempt])
+    // sourceKey stands for source (a fresh object each render).
+  }, [sourceKey, attempt])
 
   const ready = state.k === 'ready' ? state.data : null
   const record = ready?.record ?? null
@@ -241,7 +285,8 @@ export function SharePlayer({ shareId }: { shareId: string }) {
 
   const onInstall = (e: React.MouseEvent<HTMLAnchorElement>): void => {
     e.preventDefault()
-    if (shareId !== 'tutorial') void fetch(`${API_ORIGIN}/api/share/${shareId}/install`, { method: 'POST', keepalive: true })
+    if (shareId !== null && shareId !== 'tutorial')
+      void fetch(`${API_ORIGIN}/api/share/${shareId}/install`, { method: 'POST', keepalive: true })
     window.location.href = BRAND.appStoreUrl || BRAND.origin
   }
 
@@ -256,18 +301,20 @@ export function SharePlayer({ shareId }: { shareId: string }) {
     return (
       <div className="story-studio grid !grid-rows-1 place-items-center px-6">
         <PaperCard className="flex flex-col items-center gap-4 text-center">
-          <span className="font-scrawl text-2xl text-ink">
-            This story has gone back on the shelf
+          <span className="font-scrawl text-2xl text-ink" data-testid="share-gone">
+            {GONE_TEXT[state.why]}
           </span>
           <div className="flex items-center gap-3">
             <StickerButton tone="paper" tilt={2} onClick={() => setAttempt((a) => a + 1)}>
               <RotateCcw size={18} strokeWidth={2.5} /> try again
             </StickerButton>
-            <a
-              href={BRAND.origin}
-              className="inline-flex items-center rounded-2xl border-[3px] border-ink bg-crayon-yellow px-4 py-2 font-hand text-xl leading-none shadow-[3px_4px_0_0_rgba(59,47,47,0.35)]">
-              {BRAND.name}
-            </a>
+            {!admin && (
+              <a
+                href={BRAND.origin}
+                className="inline-flex items-center rounded-2xl border-[3px] border-ink bg-crayon-yellow px-4 py-2 font-hand text-xl leading-none shadow-[3px_4px_0_0_rgba(59,47,47,0.35)]">
+                {BRAND.name}
+              </a>
+            )}
           </div>
         </PaperCard>
       </div>
@@ -349,11 +396,13 @@ export function SharePlayer({ shareId }: { shareId: string }) {
 
   return (
     <div className="story-studio" data-testid="share-player">
-      <header className="studio-header !justify-center">
-        <div className="share-player-title rounded-2xl bg-paper/90 px-5 py-2 text-center font-scrawl text-ink shadow-[3px_4px_0_0_rgba(59,47,47,0.25)]">
-          {title}
-        </div>
-      </header>
+      {!admin && (
+        <header className="studio-header !justify-center">
+          <div className="share-player-title rounded-2xl bg-paper/90 px-5 py-2 text-center font-scrawl text-ink shadow-[3px_4px_0_0_rgba(59,47,47,0.25)]">
+            {title}
+          </div>
+        </header>
+      )}
 
       <main className="storybook" aria-label="Shared storybook">
         <div className="book-binding" aria-hidden="true">
@@ -386,13 +435,15 @@ export function SharePlayer({ shareId }: { shareId: string }) {
               </IconButton>
             )
           )}
-          <a
-            href={BRAND.appStoreUrl || BRAND.origin}
-            onClick={onInstall}
-            className="ml-auto font-hand text-lg text-ink-soft underline decoration-2 underline-offset-4"
-            data-testid="share-install">
-            {BRAND.madeWith}
-          </a>
+          {!admin && (
+            <a
+              href={BRAND.appStoreUrl || BRAND.origin}
+              onClick={onInstall}
+              className="ml-auto font-hand text-lg text-ink-soft underline decoration-2 underline-offset-4"
+              data-testid="share-install">
+              {BRAND.madeWith}
+            </a>
+          )}
         </div>
       </footer>
     </div>

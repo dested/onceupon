@@ -27,11 +27,12 @@ const netSchema = z.object({ online: z.boolean() })
  * only) is network, so it starts here but is not awaited: the first paint and the shell's `ready`
  * never wait on the server. Calls that need the token wait for it inside api().
  */
-export async function boot(): Promise<void> {
+export async function boot(opts: { app: boolean }): Promise<void> {
   installBridge()
   await initStorage()
-  // kv lives in the storage backend, so registration starts once it is picked.
-  if (HOSTED) {
+  // kv lives in the storage backend, so registration starts once it is picked. The share player (and
+  // the admin's replay) is not the app: it registers no device and sends no events.
+  if (HOSTED && opts.app) {
     const tracker = installTracking()
     void loadConsent()
     void appOpen()
