@@ -322,7 +322,8 @@ export function SharePlayer({ source }: { source: PlayerSource }) {
 
   const title = ready?.childName ? `${ready.childName} made this story` : 'A story by a young storyteller'
   // The website draws its own storybook around the iframe: embed mode is just the paper and the controls.
-  const embed = new URLSearchParams(window.location.search).get('embed') === '1'
+  // The admin replay is always that (no title, no install link, nothing of the share page).
+  const embed = admin || new URLSearchParams(window.location.search).get('embed') === '1'
 
   // Once the story has ended, a bare "The End" subtitle repeats the drawn finale title: drop it.
   const caption = started && !(atEnd && /^\s*the end[\s.!]*$/i.test(player.caption)) ? player.caption : ''
@@ -396,13 +397,11 @@ export function SharePlayer({ source }: { source: PlayerSource }) {
 
   return (
     <div className="story-studio" data-testid="share-player">
-      {!admin && (
-        <header className="studio-header !justify-center">
-          <div className="share-player-title rounded-2xl bg-paper/90 px-5 py-2 text-center font-scrawl text-ink shadow-[3px_4px_0_0_rgba(59,47,47,0.25)]">
-            {title}
-          </div>
-        </header>
-      )}
+      <header className="studio-header !justify-center">
+        <div className="share-player-title rounded-2xl bg-paper/90 px-5 py-2 text-center font-scrawl text-ink shadow-[3px_4px_0_0_rgba(59,47,47,0.25)]">
+          {title}
+        </div>
+      </header>
 
       <main className="storybook" aria-label="Shared storybook">
         <div className="book-binding" aria-hidden="true">
@@ -435,15 +434,13 @@ export function SharePlayer({ source }: { source: PlayerSource }) {
               </IconButton>
             )
           )}
-          {!admin && (
-            <a
-              href={BRAND.appStoreUrl || BRAND.origin}
-              onClick={onInstall}
-              className="ml-auto font-hand text-lg text-ink-soft underline decoration-2 underline-offset-4"
-              data-testid="share-install">
-              {BRAND.madeWith}
-            </a>
-          )}
+          <a
+            href={BRAND.appStoreUrl || BRAND.origin}
+            onClick={onInstall}
+            className="ml-auto font-hand text-lg text-ink-soft underline decoration-2 underline-offset-4"
+            data-testid="share-install">
+            {BRAND.madeWith}
+          </a>
         </div>
       </footer>
     </div>
