@@ -6,6 +6,7 @@
  * typed from this map. Keep this file dependency-free.
  */
 import type { PackId } from './packs'
+import type { AppEventEnvelope } from './events'
 
 export type Platform = 'ios' | 'android' | 'web'
 /** `apple` = the iPad's on-device recognizer through the shell (free, no token); `browser` = Web Speech. */
@@ -180,6 +181,14 @@ export interface AppApi {
   }
   'share.unpublish': { input: { id: string }; output: { ok: true } }
   'share.list': { input: Record<string, never>; output: { shares: ShareSummary[] } }
+  /**
+   * A batch of app analytics events (packages/shared/src/events.ts), at most EVENT_BATCH_MAX. Each is
+   * validated on its own: a bad one is dropped, never the batch. Retries are safe (deduped on `uid`).
+   */
+  'events.track': {
+    input: { appVersion: string | null; events: AppEventEnvelope[] }
+    output: { ok: true; accepted: number }
+  }
 }
 
 export type ApiName = keyof AppApi

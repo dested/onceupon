@@ -5,7 +5,7 @@ import { BRAND } from '../../../../packages/shared/src/brand'
 import { Head } from './seo'
 import { Section } from './site-parts'
 
-const UPDATED = '2026-11-04'
+const UPDATED = '2026-11-25'
 
 const mail = (
   <a href={`mailto:${BRAND.supportEmail}`} className="text-purple underline">
@@ -73,7 +73,19 @@ const SECTIONS: { title: string; content: ReactNode }[] = [
           use if nothing is left on the balance.
         </li>
         <li>
-          Records of each drawing request: time, length and cost, without the words. Kept 180 days.
+          Records of each drawing request: time, length, cost and the picture the crayon drew, with
+          any names, titles and speech-bubble words taken out. Never the story's words. Kept 180
+          days.
+        </li>
+        <li>
+          What happens in the app, so we can see where it confuses people or breaks: screens opened,
+          stories started and finished, the grown-up card answered, purchases tried, errors. Each
+          comes with the random device id and the app version, never the story's words. Kept 180
+          days.
+        </li>
+        <li>
+          If the app was installed from an ad on the App Store, Apple tells us which ad it was (the
+          campaign and the search term), not who tapped it. We use it to see which ads work.
         </li>
         <li>Purchase records from Apple or from our website, kept for accounting.</li>
         <li>Shared stories, while they are shared (see below).</li>

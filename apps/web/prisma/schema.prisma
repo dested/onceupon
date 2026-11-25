@@ -108,6 +108,7 @@ model Device {
   purchases Purchase[]
   shares    Share[]
   calls     CallLog[]
+  events    Event[]
 
   @@index([createdAt])
   @@map("device")
@@ -176,6 +177,9 @@ model CallLog {
   skip          Boolean       @default(false)
   /// Masked words the model skipped (kid-safety review), only when skip = true.
   skipWords     String?       @map("skip_words")
+  /// The drawing lines the model sent with every word stripped (quoted names and titles blanked, `say`
+  /// lines dropped; `stripWords` in server/picture.ts), for the admin's story replay. Never story words.
+  picture       String?
   error         String?
   createdAt     DateTime      @default(now()) @map("created_at")
 
@@ -255,6 +259,36 @@ model Share {
   @@index([expiresAt])
   @@index([createdAt])
   @@map("share")
+}
+
+/// What happens in the app and on the server, one row per thing: the admin's Live feed, device
+/// timelines and funnels. Never story words: props are typed per kind in
+/// packages/shared/src/events.ts and validated on ingest (server/events.ts). Kept 180 days.
+model Event {
+  id         BigInt   @id @default(autoincrement())
+  /// Idempotency key: the app's own uuid, or `<kind>:<row id>` for server and backfilled events.
+  uid        String   @unique
+  deviceId   String   @map("device_id")
+  device     Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  source     String // app | server
+  kind       String
+  /// The app's launch session (new at launch or after 30 min in the background); null for server events.
+  appSession String?  @map("app_session")
+  /// The StorySession this belongs to, when it belongs to one (no relation: sessions are pruned on their own).
+  sessionId  String?  @map("session_id")
+  /// Per-install counter from the app; null for server events.
+  seq        Int?
+  /// When it happened: the app's clock, replaced by receivedAt when >60 s ahead or >60 days behind.
+  at         DateTime
+  receivedAt DateTime @default(now()) @map("received_at")
+  appVersion String?  @map("app_version")
+  props      Json     @default("{}")
+
+  @@index([at])
+  @@index([deviceId, at])
+  @@index([kind, at])
+  @@index([sessionId])
+  @@map("event")
 }
 
 // ---------------------------------------------------------------- ops

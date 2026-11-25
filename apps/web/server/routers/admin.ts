@@ -6,6 +6,8 @@ import { credit, debit } from '../ledger'
 import { voidCode } from '../gifts'
 import { getFlags, setFlag, flagsSchema, isFlagKey } from '../flags'
 import { invalidateMask } from '../mask'
+import { adminActivityRouter } from './admin-activity'
+import { adminInsightsRouter } from './admin-insights'
 
 const daysInput = z.object({ days: z.number().int().min(1).max(365) })
 
@@ -15,6 +17,11 @@ export const adminRouter = router({
   usage: adminProcedure.input(daysInput).query(({ input }) => q.usage(input.days)),
   revenue: adminProcedure.input(daysInput).query(({ input }) => q.revenue(input.days)),
   costs: adminProcedure.input(daysInput).query(({ input }) => q.costs(input.days)),
+
+  /** Live feed, People, device page, story replay. */
+  activity: adminActivityRouter,
+  /** Funnel, Acquisition, Errors, right-now numbers. */
+  insights: adminInsightsRouter,
 
   ledger: router({
     devices: adminProcedure

@@ -5,6 +5,11 @@ import type { AdminLoaderData } from './routes'
 
 const NAV: { to: string; label: string; end?: boolean }[] = [
   { to: '/admin', label: 'Overview', end: true },
+  { to: '/admin/live', label: 'Live' },
+  { to: '/admin/people', label: 'People' },
+  { to: '/admin/funnel', label: 'Funnel' },
+  { to: '/admin/acquisition', label: 'Acquisition' },
+  { to: '/admin/errors', label: 'Errors' },
   { to: '/admin/usage', label: 'Usage' },
   { to: '/admin/ledger', label: 'Ledger' },
   { to: '/admin/revenue', label: 'Revenue' },

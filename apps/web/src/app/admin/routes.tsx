@@ -14,6 +14,12 @@ import { SafetyPage } from './safety'
 import { SettingsPage } from './settings'
 import { AlertsPage } from './alerts'
 import { AuditPage } from './audit'
+import { LivePage } from './live'
+import { PeoplePage } from './people'
+import { DevicePage } from './device'
+import { FunnelPage } from './funnel'
+import { AcquisitionPage } from './acquisition'
+import { ErrorsPage } from './errors'
 
 export type AdminLoaderData = { session: Session }
 
@@ -36,6 +42,12 @@ export const adminRoutes: RouteObject[] = [
     loader: adminLoader,
     children: [
       { index: true, Component: OverviewPage },
+      { path: 'live', Component: LivePage },
+      { path: 'people', Component: PeoplePage },
+      { path: 'people/:deviceId', Component: DevicePage },
+      { path: 'funnel', Component: FunnelPage },
+      { path: 'acquisition', Component: AcquisitionPage },
+      { path: 'errors', Component: ErrorsPage },
       { path: 'usage', Component: UsagePage },
       { path: 'ledger', Component: LedgerPage },
       { path: 'revenue', Component: RevenuePage },
