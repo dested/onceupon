@@ -6,6 +6,28 @@ import { LineChart, SERIES_COLORS } from './charts'
 import { count, dayLabel, minutes, money, moneyShort } from './format'
 import { isPackId, packById } from '../../../../../packages/shared/src/packs'
 
+/** The "right now" strip: live numbers, refreshed every 10 s (server/admin/now.ts). */
+function RightNow() {
+  const trpc = useTRPC()
+  const query = useQuery(trpc.admin.insights.now.queryOptions(undefined, { refetchInterval: 10_000 }))
+  return (
+    <Section title="Right now">
+      <AsyncBlock query={query}>
+        {(n) => (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <StatTile label="Active now" value={count(n.activeNow)} tone={n.activeNow > 0 ? 'good' : 'plain'} />
+            <StatTile label="Opens today" value={count(n.opensToday)} />
+            <StatTile label="Stories today" value={count(n.storiesToday)} />
+            <StatTile label="Pictures today" value={count(n.picturesToday)} />
+            <StatTile label="Errors last hour" value={count(n.errorsLastHour)} tone={n.errorsLastHour > 0 ? 'warn' : 'plain'} />
+            <StatTile label="Spend today" value={money(n.spendTodayCents)} />
+          </div>
+        )}
+      </AsyncBlock>
+    </Section>
+  )
+}
+
 export function OverviewPage() {
   const trpc = useTRPC()
   const [days, setDays] = useDays()
@@ -14,6 +36,7 @@ export function OverviewPage() {
   return (
     <>
       <PageHeader title="Overview" right={<RangePicker days={days} onChange={setDays} />} />
+      <RightNow />
       <AsyncBlock query={query}>
         {(d) => {
           const revSpark = d.series.map((s) => s.revenueCents)
