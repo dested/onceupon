@@ -6,6 +6,7 @@ import { env } from './env'
 import { getFlags } from './flags'
 import { maskText } from './mask'
 import { ApiError } from './app-api-types'
+import { recordServerEvent } from './events'
 import type { AppApi, PublicShare, SharedRecord, ShareSummary } from '../../../packages/shared/src/api'
 
 const MAX_RECORD_CHARS = 500_000
@@ -130,6 +131,7 @@ export async function createShare(
       expiresAt,
     },
   })
+  await recordServerEvent(device.id, 'share_created', { shareId: id, hasVoice: voiceBytes !== null }, { uid: `share_created:${id}` })
 
   return { id, url: `${env.PUBLIC_ORIGIN}/s/${id}`, expiresAt: expiresAt.toISOString() }
 }
@@ -235,6 +237,7 @@ export async function unpublishShare(device: Device, id: string): Promise<void> 
     throw new ApiError(404, 'not_found', 'That share was not found')
   }
   await prisma.share.update({ where: { id }, data: { unpublishedAt: new Date() } })
+  await recordServerEvent(device.id, 'share_unpublished', { shareId: id }, { uid: `share_unpublished:${id}` })
 }
 
 export async function listShares(device: Device): Promise<ShareSummary[]> {

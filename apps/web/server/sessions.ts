@@ -6,6 +6,7 @@ import { getFlags, type Flags } from './flags'
 import { log } from './logger'
 import { mintEarsWithFallback } from './ears'
 import { drawModelFor, requireAiConsent } from './device'
+import { recordServerEvent } from './events'
 import type { AppApi, EarsToken, EndReason, SessionStart } from '../../../packages/shared/src/api'
 import { typedChargeSec } from '../../../packages/shared/src/typed'
 
@@ -30,6 +31,51 @@ export const COMPED_REMAINING_SEC = 100 * 3600
 const remainingFor = (device: Device, balanceSec: number): number =>
   device.comped ? COMPED_REMAINING_SEC : balanceSec
 
+// ---------------------------------------------------------------- analytics (server/events.ts)
+
+/** Refusals a person feels on the session paths; each is a `refused` event. */
+const FELT_REFUSALS: ReadonlySet<string> = new Set(['consent_required', 'exhausted', 'blocked', 'paused', 'read_only', 'cap', 'upstream'])
+
+/** Run a session path; a felt ApiError is recorded as `refused` (where) and rethrown. */
+async function refusing<T>(
+  device: Device,
+  where: 'session' | 'typed' | 'ears',
+  sessionId: string | null,
+  fn: () => Promise<T>
+): Promise<T> {
+  try {
+    return await fn()
+  } catch (e) {
+    if (e instanceof ApiError && FELT_REFUSALS.has(e.code)) {
+      await recordServerEvent(device.id, 'refused', { code: e.code, where }, { sessionId })
+    }
+    throw e
+  }
+}
+
+/**
+ * `story_end` once per session, however it closed (stop, exhausted, the stale-session job): the uid is
+ * the session id, so a second close is a no-op. Nothing while the session is still open.
+ */
+export async function recordStoryEnd(sessionId: string): Promise<void> {
+  const session = await prisma.storySession.findUnique({ where: { id: sessionId } })
+  if (!session || session.status === 'open') return
+  const calls = await prisma.callLog.count({ where: { sessionId } })
+  const reason = session.endReason === 'the-end' || session.endReason === 'sleepy' || session.endReason === 'silence' ? session.endReason : null
+  await recordServerEvent(
+    session.deviceId,
+    'story_end',
+    { reason, chargedSec: session.chargedSec, listenedMs: session.listenedMs, typedSec: session.typedSec, calls },
+    { sessionId, uid: `story_end:${sessionId}`, at: session.endedAt ?? new Date() }
+  )
+}
+
+/** The balance ran out mid-story: `exhausted` (once per session), then its `story_end`. */
+async function recordExhausted(device: Device, sessionId: string, remainingSec: number): Promise<void> {
+  await recordServerEvent(device.id, 'exhausted', { remainingSec: Math.max(0, remainingSec) }, { sessionId, uid: `exhausted:${sessionId}` })
+  await recordStoryEnd(sessionId)
+}
+
 /**
  * Open a story session. Gated by the read-only / paused flags, the per-day session cap, and a
  * positive balance (after applying any due weekly grant; comped devices skip the balance). Mints an ears token when the client asked
@@ -39,6 +85,17 @@ export async function startSession(
   device: Device,
   input: AppApi['session.start']['input']
 ): Promise<SessionStart> {
+  const out = await refusing(device, 'session', null, () => openSession(device, input))
+  await recordServerEvent(
+    device.id,
+    'story_start',
+    { ears: input.ears, model: out.model, remainingSec: out.remainingSec },
+    { sessionId: out.sessionId, uid: `story_start:${out.sessionId}` }
+  )
+  return out
+}
+
+async function openSession(device: Device, input: AppApi['session.start']['input']): Promise<SessionStart> {
   const flags = await getFlags()
   if (flags.readOnly) throw new ApiError(503, 'read_only', 'the app is read-only right now')
   if (flags.relayPaused) throw new ApiError(503, 'paused', 'stories are paused right now')
@@ -279,6 +336,7 @@ export async function beat(
       ...(exhausted ? { status: 'exhausted' } : {}),
     },
   })
+  if (exhausted) await recordExhausted(device, sessionId, balanceSec)
   return { remainingSec: remainingFor(device, balanceSec), exhausted }
 }
 
@@ -292,8 +350,10 @@ export async function typed(
   sessionId: string,
   text: string
 ): Promise<{ remainingSec: number; exhausted: boolean; chargedSec: number }> {
-  requireAiConsent(device)
-  await ownedOpenSession(device, sessionId)
+  await refusing(device, 'typed', sessionId, async () => {
+    requireAiConsent(device)
+    await ownedOpenSession(device, sessionId)
+  })
   const chargedAt = new Date()
   const { charged, balanceSec } = await charge(device, sessionId, typedChargeSec(text), 'typed')
   // Refunded if its drawing never lands (settleTypedCharge).
@@ -308,6 +368,8 @@ export async function typed(
       ...(exhausted ? { status: 'exhausted' } : {}),
     },
   })
+  await recordServerEvent(device.id, 'typed_charged', { chargedSec: charged }, { sessionId })
+  if (exhausted) await recordExhausted(device, sessionId, balanceSec)
   return { remainingSec: remainingFor(device, balanceSec), exhausted, chargedSec: charged }
 }
 
@@ -339,11 +401,16 @@ export async function stopSession(
       endReason: ended,
     },
   })
+  await recordStoryEnd(sessionId)
   return { remainingSec: remainingFor(device, balanceSec) }
 }
 
 /** A fresh ears token mid-session (the previous one expired). */
 export async function earsTokenFor(device: Device, sessionId: string): Promise<EarsToken> {
+  return refusing(device, 'ears', sessionId, () => mintEarsFor(device, sessionId))
+}
+
+async function mintEarsFor(device: Device, sessionId: string): Promise<EarsToken> {
   const flags = await getFlags()
   if (!cloudEarsAllowed(device, flags)) throw new ApiError(403, 'blocked', 'cloud ears are off')
   await ownedOpenSession(device, sessionId)

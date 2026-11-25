@@ -8,6 +8,7 @@ import { getMaskWords } from '../mask'
 import { pickEarsVendor } from '../ears'
 import { resolveAttribution } from '../attribution'
 import { prisma } from '../prisma'
+import { recordServerEvent } from '../events'
 import { env } from '../env'
 import type { AppApi, ClientConfig } from '../../../../packages/shared/src/api'
 import { TYPED_MAX_CHARS } from '../../../../packages/shared/src/typed'
@@ -74,7 +75,19 @@ const earsTokenInput: z.ZodType<AppApi['ears.token']['input']> = z.object({
 export const coreHandlers: Handlers = {
   'device.register': publicHandler<'device.register'>(registerInput, async (input) => {
     const flags = await getFlags()
-    return registerDevice(input, flags)
+    const known = await prisma.device.findUnique({ where: { installId: input.installId }, select: { id: true } })
+    const out = await registerDevice(input, flags)
+    // A new install only (a reinstall that restores a known installId is not new). The uid makes a
+    // racing double registration, or the backfill, a no-op.
+    if (!known) {
+      await recordServerEvent(
+        out.deviceId,
+        'device_new',
+        { platform: input.platform, appVersion: input.appVersion, storefront: input.storefront },
+        { uid: `device_new:${out.deviceId}` }
+      )
+    }
+    return out
   }),
 
   'device.state': deviceHandler<'device.state'>(noInput, async (_input, ctx) => {
@@ -100,6 +113,15 @@ export const coreHandlers: Handlers = {
         ...(aiConsentAt === undefined ? {} : { aiConsentAt }),
       },
     })
+    // Only what changed (a repeated yes re-stamps the time but changes nothing); null = unchanged.
+    const aiChanged = (ctx.device.aiConsentAt !== null) !== (updated.aiConsentAt !== null)
+    const voiceChanged = ctx.device.shareVoice !== updated.shareVoice
+    if (aiChanged || voiceChanged) {
+      await recordServerEvent(ctx.device.id, 'consent', {
+        aiConsent: aiChanged ? updated.aiConsentAt !== null : null,
+        shareVoice: voiceChanged ? updated.shareVoice : null,
+      })
+    }
     return deviceState(updated, flags)
   }),
 
@@ -107,7 +129,8 @@ export const coreHandlers: Handlers = {
     resolveAttribution(ctx.device, input.token)
   ),
 
-  config: deviceHandler<'config'>(noInput, async () => {
+  config: deviceHandler<'config'>(noInput, async (_input, ctx) => {
+    touchLastSeen(ctx.device)
     const flags = await getFlags()
     const origin = env.PUBLIC_ORIGIN
     const config: ClientConfig = {

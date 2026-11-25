@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { env } from './env'
 import { credit } from './ledger'
+import { recordServerEvent } from './events'
 import { ApiError } from './app-api-types'
 import { mintCode } from './gifts'
 import { raiseAlert } from './alerts'
@@ -154,7 +155,7 @@ export async function fulfillCheckout(
     if (!device) throw new ApiError(404, 'not_found', `Device ${meta.deviceCode} not found`)
 
     const feeCents = stripeFeeCents(amount)
-    await prisma.$transaction(async (tx) => {
+    const purchaseId = await prisma.$transaction(async (tx) => {
       await recordEvent(tx)
       const purchase = await tx.purchase.create({
         data: {
@@ -173,7 +174,14 @@ export async function fulfillCheckout(
         where: { id: device.id },
         data: { paying: true, lastPack: pack.id },
       })
+      return purchase.id
     })
+    await recordServerEvent(
+      device.id,
+      'purchase_credited',
+      { channel: 'stripe', packId: pack.id, grossCents: amount, environment: null },
+      { uid: `purchase_credited:${purchaseId}` }
+    )
     return { kind: 'pack' }
   }
 

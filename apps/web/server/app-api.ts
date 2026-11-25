@@ -4,7 +4,8 @@ import { ApiError, type DeviceCtx, type Handler, type HandlerCtx, type Handlers 
 import { coreHandlers } from './app-handlers/core'
 import { moneyHandlers } from './app-handlers/money'
 import { shareHandlers } from './app-handlers/share'
-import { deviceFromToken } from './device'
+import { eventsTrack } from './app-handlers/events'
+import { deviceFromToken, verifyTokenShape } from './device'
 import { drawHandler } from './relay'
 import { log } from './logger'
 import { allow, clientIp, type Bucket } from './rate-limit'
@@ -143,6 +144,33 @@ const handlers: Handlers = { ...coreHandlers, ...moneyHandlers, ...shareHandlers
 for (const name of Object.keys(handlers) as ApiName[]) {
   mountFrom(handlers, name)
 }
+
+/**
+ * `events.track` (app-handlers/events.ts): device auth like every handler, but a blocked device's events
+ * are still taken, the events are validated one by one inside, and the rate bucket is per device.
+ */
+async function runEventsTrack(req: Request, res: Response): Promise<void> {
+  const token = headerToken(req)
+  if (!allow('events', (token ? verifyTokenShape(token) : null) ?? clientIp(req))) {
+    sendError(res, 429, 'cap', 'too many event batches, back off')
+    return
+  }
+  const device = token ? await deviceFromToken(token) : null
+  if (!device) {
+    sendError(res, 401, 'unauthorized', 'device token required')
+    return
+  }
+  const parsed = eventsTrack.input.safeParse(req.body ?? {})
+  if (!parsed.success) {
+    sendError(res, 400, 'bad_request', firstIssue(parsed.error))
+    return
+  }
+  res.json(await eventsTrack.run(parsed.data, { device, ip: clientIp(req), userAgent: uaOf(req) }))
+}
+
+appApiRouter.post('/events.track', (req, res) => {
+  runEventsTrack(req, res).catch((e: unknown) => onError(req, res, e))
+})
 
 appApiRouter.post('/draw', requireDevice, (req, res) => {
   drawHandler(req, res).catch((e: unknown) => onError(req, res, e))

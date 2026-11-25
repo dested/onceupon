@@ -15,6 +15,8 @@ import { maskText } from './mask'
 import { fastThinking } from './anthropic-thinking'
 import { raiseAlert } from './alerts'
 import { dialectOfSystem } from './prompt-allowlist'
+import { recordServerEvent } from './events'
+import { pictureFor, seenLines } from './picture'
 import type { DrawChunk, DrawUsage } from '../../../packages/shared/src/api'
 
 /** Studio limits (V-03, V-06): ≤ 92 blocks in practice (STORY_DROP_AT 90 + 2); kit 1200 / sketch 1600 tokens. */
@@ -120,6 +122,9 @@ async function alertSpendStop(micros: number, stopMicros: number): Promise<void>
 
 // ---------------------------------------------------------------- the handler
 
+/** Refusals before streaming that a child feels (the crayon doesn't draw); each is a `refused` event. */
+const FELT_REFUSALS: ReadonlySet<string> = new Set(['paused', 'read_only', 'cap', 'consent_required', 'exhausted', 'upstream'])
+
 /** `POST /api/app/draw` — device auth is done by requireDevice; the device is on res.locals. */
 export async function drawHandler(req: Request, res: Response): Promise<void> {
   const device = deviceOf(res)
@@ -131,6 +136,9 @@ export async function drawHandler(req: Request, res: Response): Promise<void> {
   } catch (e) {
     // A refused draw is drawing that failed: the session's beat window must not charge for it.
     if (e instanceof ApiError && sessionKey) sessions.recordRefusal(device.id, sessionKey)
+    if (e instanceof ApiError && FELT_REFUSALS.has(e.code)) {
+      await recordServerEvent(device.id, 'refused', { code: e.code, where: 'draw' }, { sessionId: sessionKey })
+    }
     throw e
   }
 }
@@ -222,11 +230,14 @@ async function streamDraw(
 ): Promise<void> {
   let clientGone = false
   let slow = false
+  /** How much of `acc` had been written when the client went away (what the studio can have drawn). */
+  let deliveredChars: number | null = null
   // `res` closes when the client goes away (or after we end it): abort the upstream only in the first
   // case. `req.on('close')` fires once the body is read, not on disconnect (V-11).
   res.on('close', () => {
     if (!res.writableFinished) {
       clientGone = true
+      deliveredChars = acc.length
       controller.abort()
     }
   })
@@ -334,7 +345,10 @@ async function streamDraw(
   // The row lands before the stream ends, so the next beat, typed settle or call count already sees it.
   try {
     const skipWords = skip ? await maskText(lastText.slice(0, 300)) : null
-    await prisma.callLog.create({
+    // The admin's replay: the lines the studio actually drew, with every word stripped (server/picture.ts).
+    const seen = seenLines(deliveredChars === null ? acc : acc.slice(0, deliveredChars), errored === null)
+    const picture = await pictureFor(seen, sessionId)
+    const row = await prisma.callLog.create({
       data: {
         deviceId: device.id,
         sessionId,
@@ -351,9 +365,28 @@ async function streamDraw(
         restart: body.restart,
         skip,
         skipWords,
+        picture,
         error: errored ? errored.slice(0, 300) : null,
       },
     })
+    const outcome =
+      row.error !== null ? 'error' : skip ? 'skip' : lines.length === 1 && lines[0]?.toLowerCase() === 'pass' ? 'pass' : 'drew'
+    await recordServerEvent(
+      device.id,
+      'draw',
+      {
+        callId: row.id,
+        outcome,
+        lines: row.lines,
+        error: row.error ? row.error.slice(0, 40) : null,
+        firstTokenMs: row.firstTokenMs,
+        totalMs: row.totalMs,
+        costMicros: row.costMicros,
+        model: row.model,
+        restart: row.restart,
+      },
+      { sessionId, uid: `draw:${row.id}`, at: row.createdAt }
+    )
     if (errored === null && !device.freeStoryUsed) await sessions.markDrawSucceeded(device.id)
   } catch (e) {
     log.error(`[relay] call log failed: ${errText(e)}`)

@@ -11,6 +11,7 @@ import { Prisma, type Device } from '@prisma/client'
 import { prisma } from './prisma'
 import { env } from './env'
 import { credit, debit } from './ledger'
+import { recordServerEvent } from './events'
 import { raiseAlert } from './alerts'
 import { log } from './logger'
 import { ApiError } from './app-api-types'
@@ -126,8 +127,10 @@ export async function creditTransaction(
   const currency = payload.currency ? payload.currency.toLowerCase() : 'usd'
 
   let balanceSec: number
+  let purchaseId: string
+  const environment = payload.environment ?? env.APPLE_ENVIRONMENT
   try {
-    balanceSec = await prisma.$transaction(async (tx) => {
+    ;({ balanceSec, purchaseId } = await prisma.$transaction(async (tx) => {
       const purchase = await tx.purchase.create({
         data: {
           deviceId: device.id,
@@ -140,7 +143,7 @@ export async function creditTransaction(
           currency,
           externalId,
           originalTransactionId: payload.originalTransactionId ?? null,
-          environment: payload.environment ?? env.APPLE_ENVIRONMENT,
+          environment,
         },
       })
       await credit(device.id, 'purchase', pack.seconds, purchase.id, productId, undefined, tx)
@@ -149,8 +152,8 @@ export async function creditTransaction(
         data: { paying: true, lastPack: pack.id },
         select: { balanceSec: true },
       })
-      return updated.balanceSec
-    })
+      return { balanceSec: updated.balanceSec, purchaseId: purchase.id }
+    }))
   } catch (err) {
     // The same transaction verified twice at once: the unique externalId lets exactly one credit.
     if (!isUniqueViolation(err)) throw err
@@ -158,6 +161,12 @@ export async function creditTransaction(
     return { credited: false, seconds: pack.seconds, balanceSec: d.balanceSec, packId: pack.id }
   }
 
+  await recordServerEvent(
+    device.id,
+    'purchase_credited',
+    { channel: 'iap', packId: pack.id, grossCents, environment: String(environment) },
+    { uid: `purchase_credited:${purchaseId}` }
+  )
   return { credited: true, seconds: pack.seconds, balanceSec, packId: pack.id }
 }
 

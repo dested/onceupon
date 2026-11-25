@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client'
 import type { Device } from '@prisma/client'
 import { prisma } from './prisma'
 import type { Flags } from './flags'
+import { recordServerEventInTx } from './events'
 
 /** Every ledger row kind. `seconds` is signed on the row: grants/credits +, debits -. */
 export const LEDGER_KINDS = [
@@ -17,6 +18,9 @@ export const LEDGER_KINDS = [
 
 type CreditKind = 'grant_first' | 'grant_weekly' | 'purchase' | 'redeem' | 'refund' | 'refund_failed_draw' | 'admin'
 type DebitKind = 'debit' | 'refund' | 'admin'
+
+/** Credits that are a grant of free (or admin) time: each also writes a `grant` event, in the same transaction. */
+const GRANT_EVENT_KINDS: ReadonlySet<CreditKind> = new Set<CreditKind>(['grant_first', 'grant_weekly', 'redeem', 'admin'])
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -44,9 +48,13 @@ export async function credit(
       where: { id: deviceId },
       data: { balanceSec: { increment: seconds } },
     })
-    await db.ledgerEntry.create({
+    const entry = await db.ledgerEntry.create({
       data: { deviceId, kind, seconds, balanceAfter: d.balanceSec, ref, note, actor: actor ?? null },
     })
+    // Inside the credit's transaction (behind a savepoint): the event exists exactly when the grant does.
+    if (GRANT_EVENT_KINDS.has(kind)) {
+      await recordServerEventInTx(db, deviceId, 'grant', { kind, seconds }, { uid: `grant:${entry.id}`, at: entry.createdAt })
+    }
     return { balanceSec: d.balanceSec }
   }
   return tx ? run(tx) : prisma.$transaction(run)

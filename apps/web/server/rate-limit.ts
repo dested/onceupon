@@ -13,10 +13,15 @@ export interface Limit {
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 
-/** The limits by bucket name. `app` covers every `/api/app/*` call except the ones with their own bucket and draw. */
+/**
+ * The limits by bucket name. `app` covers every `/api/app/*` call except the ones with their own bucket
+ * and draw. `events` (events.track batches) is keyed per device, not per IP: a classroom behind one
+ * address must not starve itself. Over it is a 429, which tells the studio to back off and keep its queue.
+ */
 export const LIMITS = {
   register: { max: 10, windowMs: HOUR },
   app: { max: 300, windowMs: MINUTE },
+  events: { max: 60, windowMs: MINUTE },
   share: { max: 20, windowMs: HOUR },
   checkout: { max: 10, windowMs: MINUTE },
 } as const satisfies Record<string, Limit>
@@ -26,7 +31,7 @@ export type Bucket = keyof typeof LIMITS
 const windows = new Map<string, { start: number; count: number }>()
 let lastSweep = Date.now()
 
-/** Count one request for `ip` in `bucket`; false when it is over the limit. */
+/** Count one request for `ip` (or another key, e.g. a device id) in `bucket`; false when it is over the limit. */
 export function allow(bucket: Bucket, ip: string, now = Date.now()): boolean {
   const limit = LIMITS[bucket]
   if (now - lastSweep > 5 * MINUTE) {

@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import { Prisma, type Device } from '@prisma/client'
 import { prisma } from './prisma'
 import { credit } from './ledger'
+import { recordServerEvent } from './events'
 import { ApiError } from './app-api-types'
 import { isPackId, packById, type PackId } from '../../../packages/shared/src/packs'
 
@@ -94,7 +95,7 @@ export async function redeemCode(device: Device, code: string): Promise<RedeemRe
 
   const packId = toPackId(gift.packId)
 
-  const balanceSec = await prisma.$transaction(async (tx) => {
+  const { balanceSec, purchaseId } = await prisma.$transaction(async (tx) => {
     // Guarded claim (V-04): exactly one parallel redeem flips redeemedAt.
     const claim = await tx.giftCode.updateMany({
       where: { id: gift.id, redeemedAt: null, voidedAt: null },
@@ -124,9 +125,15 @@ export async function redeemCode(device: Device, code: string): Promise<RedeemRe
       data: { paying: true, lastPack: packId },
       select: { balanceSec: true },
     })
-    return updated.balanceSec
+    return { balanceSec: updated.balanceSec, purchaseId: purchase.id }
   })
 
+  await recordServerEvent(
+    device.id,
+    'gift_redeemed',
+    { packId, seconds: gift.seconds },
+    { uid: `gift_redeemed:${purchaseId}` }
+  )
   return { seconds: gift.seconds, balanceSec, packId }
 }
 

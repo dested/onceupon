@@ -47,7 +47,7 @@ export async function stopApp(): Promise<void> {
 /** Empty every product table (the admin auth tables are left alone) and the rate-limit counters. */
 export async function resetDb(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE call_log, story_session, ledger_entry, purchase, share, gift_code, alert, audit_log, apple_notification, stripe_event, flag, device CASCADE'
+    'TRUNCATE event, call_log, story_session, ledger_entry, purchase, share, gift_code, alert, audit_log, apple_notification, stripe_event, flag, device CASCADE'
   )
   invalidateFlags()
   resetRateLimitsForTests()
