@@ -40,6 +40,7 @@ import { cleanText, setModeration } from './clean'
 import { splitTheEnd } from './the-end'
 import { APP_SHELL, HOSTED } from '~/backend/config'
 import { ApiError } from '~/backend/api'
+import { track } from '~/backend/track'
 import { consentRequired } from '~/backend/consent'
 import { openPaywall } from '~/ui/hosted'
 import { StoryMeter, type MeterHandlers } from '~/backend/meter'
@@ -49,6 +50,19 @@ import { SLEEPY_AT_SEC } from '../../packages/shared/src/packs'
 import type { EarsToken, EarsVendor, EndReason, SessionStart } from '../../packages/shared/src/api'
 
 let lineCounter = 0
+/** The last mic permission result sent this launch: `mic_permission` goes out when it changes. */
+let micPermissionSent: 'granted' | 'denied' | null = null
+function micPermission(result: 'granted' | 'denied'): void {
+  if (micPermissionSent === result) return
+  micPermissionSent = result
+  track('mic_permission', { result })
+}
+/** An ears error as our own short code (never a vendor's free text). */
+function earsCode(kind: SttKind | null, err: string): string {
+  if (kind === 'apple') return appleErrorCode(err) ?? 'failed'
+  if (/not-allowed|permission|NotAllowed/i.test(err)) return 'not-allowed'
+  return /^[a-z][a-z-]{0,31}$/.test(err) ? err : 'failed'
+}
 let traceCounter = 0
 
 /*
@@ -261,6 +275,7 @@ export class LiveSession {
       const title = this.scene.pages[pageIndex - 1]?.title ?? ''
       appStore.set((s) => ({ pages: [...s.pages, { index: pageIndex, title, thumb }] }))
       this.covers.push(thumb)
+      track('page_turn', { page: pageIndex + 1 })
     }
     this.director = new Director({
       scene: this.scene,
@@ -270,6 +285,7 @@ export class LiveSession {
       canRetry: (err) => err instanceof ApiError && err.code === 'upstream',
       onEvent: (e) => {
         pushDirectorEvent(e)
+        if (e.k === 'call') this.lastCallMs = e.stat.doneMs
         if (e.k === 'failed') this.drawFailed(e.error)
         if (e.k === 'status') {
           this.directorIdle = e.status === 'idle'
@@ -571,6 +587,8 @@ export class LiveSession {
   }
 
   private sttKind: SttKind | null = null
+  /** How long the last drawing call took (the director reports it just before a failure). */
+  private lastCallMs: number | null = null
 
   private recognizerHandlers(streaming: boolean): RecognizerHandlers {
     const gen = ++this.earsGen
@@ -607,6 +625,8 @@ export class LiveSession {
         this.earsReady = true
         this.appleRestarting = false
         this.clearReadyTimers()
+        track('ears', { vendor: this.sttKind ?? 'browser', action: 'ready', code: null })
+        micPermission('granted')
         if (this.wantListening) appStore.set({ listening: true, micStarting: false, micProblem: null })
         // Minutes are talking time: the meter starts when the child is first heard (tick), not at the tap.
         this.meter?.setListening(false)
@@ -634,6 +654,9 @@ export class LiveSession {
       onError: (err) => {
         if (stale()) return
         this.lastEarsError = err
+        const code = earsCode(this.sttKind, err)
+        track('ears', { vendor: this.sttKind ?? 'browser', action: 'error', code })
+        if (code === 'not-allowed') micPermission('denied')
         if (this.sttKind === 'apple') {
           this.appleError(err)
           return
@@ -696,6 +719,7 @@ export class LiveSession {
       return
     }
     this.stopListening()
+    track('ears', { vendor: kind ?? 'browser', action: 'error', code: 'no-start' })
     if (HOSTED) appStore.set({ earsNote: TRY_AGAIN_NOTE })
     else this.showNote(`ears did not start: ${why}`, 7000)
   }
@@ -703,6 +727,16 @@ export class LiveSession {
   /** The relay could not draw a beat. Consent and minutes have their own states; anything else gets a kind note. */
   private drawFailed(err: unknown): void {
     if (this.ended) return
+    // The relay's error chunks arrive as ApiError(0, code); a fetch that never got through is 'offline'.
+    const code =
+      err instanceof ApiError
+        ? err.message === 'offline'
+          ? 'network'
+          : err.code
+        : err instanceof TypeError
+          ? 'network'
+          : 'unknown'
+    track('draw_error', { code, afterMs: Math.round(this.lastCallMs ?? 0) })
     if (err instanceof ApiError && err.code === 'consent_required') this.consentLost()
     else if (err instanceof ApiError && err.code === 'exhausted') this.endStory('sleepy')
     else this.showNote(SLIPPED_NOTE, 7000)
@@ -977,6 +1011,7 @@ export class LiveSession {
 
   /** The shell cannot listen: permission off (`denied`, with a gated Open Settings) or no engine. */
   private cannotHear(problem: 'denied' | 'unavailable'): void {
+    if (problem === 'denied') micPermission('denied')
     this.stopListening()
     appStore.set({ micProblem: problem })
   }

@@ -2,6 +2,7 @@ import { bridgeCall, BridgeError } from './bridge'
 import { APP_SHELL, NATIVE } from './config'
 import { api, ApiError } from './api'
 import { refreshDevice } from './device'
+import { track } from './track'
 import { appStore } from '~/story/store'
 import { BRAND } from '../../packages/shared/src/brand'
 import { formatUsd, PACKS, packById, type PackId } from '../../packages/shared/src/packs'
@@ -39,9 +40,21 @@ export async function loadPrices(): Promise<PriceInfo[]> {
 
 export type BuyResult =
   | { ok: true; seconds: number; balanceSec: number }
-  | { ok: false; reason: 'cancelled' | 'failed' | 'paused' | 'web' }
+  /** `code`: the bridge or server error code behind a failure, for the purchase event. */
+  | { ok: false; reason: 'cancelled' | 'failed' | 'paused' | 'web'; code?: string }
 
 export async function buyPack(id: PackId): Promise<BuyResult> {
+  track('purchase', { action: 'start', packId: id, code: NATIVE ? null : 'web' })
+  const res = await buy(id)
+  if (res.ok) track('purchase', { action: 'success', packId: id, code: null })
+  else if (res.reason !== 'web') {
+    const action = res.reason === 'cancelled' ? 'cancel' : 'fail'
+    track('purchase', { action, packId: id, code: res.code ?? res.reason })
+  }
+  return res
+}
+
+async function buy(id: PackId): Promise<BuyResult> {
   if (!NATIVE) {
     // Inside the app (even with a broken bridge) purchases are StoreKit only: never navigate the
     // WebView to the web shop.
@@ -58,7 +71,7 @@ export async function buyPack(id: PackId): Promise<BuyResult> {
     transactionId = res.transactionId
   } catch (e) {
     if (e instanceof BridgeError && e.code === 'cancelled') return { ok: false, reason: 'cancelled' }
-    return { ok: false, reason: 'failed' }
+    return { ok: false, reason: 'failed', code: e instanceof BridgeError ? e.code : 'bridge' }
   }
   try {
     const verify = await api('iap.verify', { jws })
@@ -67,7 +80,8 @@ export async function buyPack(id: PackId): Promise<BuyResult> {
     return { ok: true, seconds: verify.seconds, balanceSec: verify.balanceSec }
   } catch (e) {
     if (e instanceof ApiError && e.code === 'paused') return { ok: false, reason: 'paused' }
-    return { ok: false, reason: 'failed' }
+    const code = e instanceof ApiError || e instanceof BridgeError ? e.code : 'unknown'
+    return { ok: false, reason: 'failed', code }
   }
 }
 
@@ -108,16 +122,28 @@ export async function finishPendingPurchases(): Promise<void> {
 
 export async function restorePurchases(): Promise<{ credited: number; balanceSec: number }> {
   if (!NATIVE) return { credited: 0, balanceSec: appStore.get().balanceSec }
-  const { jws } = await bridgeCall('iap.restore', {})
-  const res = await api('iap.restore', { jws })
-  await refreshDevice()
-  return res
+  try {
+    const { jws } = await bridgeCall('iap.restore', {})
+    const res = await api('iap.restore', { jws })
+    await refreshDevice()
+    track('restore', { result: res.credited > 0 ? 'ok' : 'none', credited: res.credited })
+    return res
+  } catch (e) {
+    track('restore', { result: 'fail', credited: 0 })
+    throw e
+  }
 }
 
 export async function redeemGift(code: string): Promise<AppApi['gift.redeem']['output']> {
-  const res = await api('gift.redeem', { code })
-  await refreshDevice()
-  return res
+  try {
+    const res = await api('gift.redeem', { code })
+    await refreshDevice()
+    track('gift_redeem', { result: 'ok', code: null })
+    return res
+  } catch (e) {
+    track('gift_redeem', { result: 'fail', code: e instanceof ApiError ? e.code : 'network' })
+    throw e
+  }
 }
 
 /** The website shop with the device code appended so the balance credits this device. */

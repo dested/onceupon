@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { appStore, useApp } from './story/store'
+import { appStore, useApp, type AppState } from './story/store'
 import { getKv } from './story/storage'
 import { StoryScreen } from './ui/StoryScreen'
 import { Bookshelf } from './ui/Bookshelf'
@@ -9,6 +9,18 @@ import { ParentGate } from './ui/ParentGate'
 import { Paywall } from './ui/Paywall'
 import { ParentArea } from './ui/ParentArea'
 import { ShareCard } from './ui/ShareCard'
+import { track } from './backend/track'
+import type { ScreenName } from '../packages/shared/src/events'
+
+/** What the person is looking at: the top overlay if one is open, else the screen under it. */
+function visibleScreen(s: AppState): ScreenName {
+  if (s.tutorialOpen) return 'intro'
+  if (s.paywallOpen) return 'paywall'
+  if (s.parentOpen) return 'parent'
+  if (s.shareOpen) return 'share'
+  if (s.settingsOpen) return 'settings'
+  return s.screen
+}
 
 export function App() {
   const screen = useApp((s) => s.screen)
@@ -16,6 +28,11 @@ export function App() {
   const replayId = useApp((s) => s.replayId)
   const hosted = useApp((s) => s.hosted)
   const tutorialOpen = useApp((s) => s.tutorialOpen)
+  const visible = useApp(visibleScreen)
+
+  useEffect(() => {
+    track('screen', { name: visible })
+  }, [visible])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {

@@ -1,6 +1,7 @@
 import { blobToBase64, bridgeCall } from './bridge'
 import { NATIVE } from './config'
 import { api } from './api'
+import { track } from './track'
 import { renderVoiceFile } from '~/story/voice'
 import type { StoryRecord } from '~/story/storage'
 import type { ShareSummary } from '../../packages/shared/src/api'
@@ -26,6 +27,7 @@ export async function createShare(
 
 export async function unpublishShare(id: string): Promise<void> {
   await api('share.unpublish', { id })
+  track('share', { action: 'unpublish', withVoice: false })
 }
 
 export async function listShares(): Promise<ShareSummary[]> {

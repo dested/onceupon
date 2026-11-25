@@ -25,6 +25,7 @@ import { appStore, persistSettings, useApp } from '~/story/store'
 import { listStories } from '~/story/storage'
 import { primeAudio } from '~/story/voice'
 import { ensureConsent } from '~/backend/consent'
+import { track } from '~/backend/track'
 import { Subtitles } from './Subtitles'
 import { Filmstrip } from './Filmstrip'
 import { SettingsPanel } from './SettingsPanel'
@@ -131,12 +132,14 @@ export function StoryScreen() {
 
   const startMic = (session: LiveSession): void => {
     setTyping(false)
+    track('mic', { action: 'open' })
     void session.startListening()
   }
   const toggleMic = () => {
     const session = sessionRef.current
     if (!session) return
     if (listening || micStarting) {
+      track('mic', { action: 'pause' })
       session.stopListening()
       return
     }
@@ -150,6 +153,7 @@ export function StoryScreen() {
     if (!text) return
     void ensureConsent().then((ok) => {
       if (!ok) return
+      track('typed', { action: 'send', words: text.split(/\s+/).length })
       sessionRef.current?.typeWords(text)
       setTyped('')
     })
@@ -161,10 +165,11 @@ export function StoryScreen() {
   }
   const newStory = () => {
     confirmRef.current?.close()
+    track('story_new', {})
     startFreshStory()
   }
   const openGrownUps = (): void => {
-    void gate().then((ok) => {
+    void gate('parent').then((ok) => {
       if (ok) openParentArea()
     })
   }
@@ -172,7 +177,7 @@ export function StoryScreen() {
     const session = sessionRef.current
     if (!session) return
     session.save()
-    void gate().then((ok) => {
+    void gate('link').then((ok) => {
       if (ok) openShareCard(session.storyId)
     })
   }
@@ -186,6 +191,7 @@ export function StoryScreen() {
     // In the tap: unlock the shared playback context so the replay's voice and crayon sounds play.
     primeAudio()
     session.save()
+    track('replay_open', {})
     appStore.set({ screen: 'replay', replayId: session.storyId })
   }
   const openShelf = () => {
@@ -444,7 +450,7 @@ export function StoryScreen() {
                   <button
                     className="studio-button sleepy-more"
                     onClick={() =>
-                      void gate().then((ok) => ok && openPaywall(true))
+                      void gate('purchase').then((ok) => ok && openPaywall(true))
                     }
                     data-testid="more-minutes">
                     <Plus size={21} />
@@ -585,7 +591,10 @@ export function StoryScreen() {
             {!offline && !consentBlocked && (
               <button
                 className={`studio-button keyboard-button ${typing ? 'is-selected' : ''}`}
-                onClick={() => setTyping(!typing)}
+                onClick={() => {
+                  if (!typing) track('typed', { action: 'open', words: 0 })
+                  setTyping(!typing)
+                }}
                 aria-expanded={typing}
                 aria-controls="story-type-form"
                 aria-label={typing ? 'Close keyboard' : 'Type a story'}>

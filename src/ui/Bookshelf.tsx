@@ -7,6 +7,7 @@ import { IconButton, StickerButton } from './bits'
 import { MinutesChip } from './MinutesChip'
 import { Offline } from './Offline'
 import { gate } from './hosted'
+import { track } from '~/backend/track'
 
 export function Bookshelf() {
   const stories = useApp((s) => s.stories)
@@ -16,12 +17,15 @@ export function Bookshelf() {
   const empty = stories.filter((s) => s.words === 0)
 
   useEffect(() => {
-    appStore.set({ stories: listStories() })
+    const list = listStories()
+    appStore.set({ stories: list })
+    track('shelf', { stories: list.length })
   }, [])
 
   const open = (id: string): void => {
     // Unlock the playback context inside this tap: iOS Safari keeps a replay silent otherwise.
     primeAudio()
+    track('replay_open', {})
     appStore.set({ screen: 'replay', replayId: id })
   }
   const back = (): void => appStore.set({ screen: 'story' })
@@ -31,6 +35,7 @@ export function Bookshelf() {
       return
     }
     deleteStory(id)
+    track('story_delete', {})
     setConfirmId(null)
     appStore.set({ stories: listStories() })
   }
@@ -39,13 +44,16 @@ export function Bookshelf() {
       setConfirmEmpty(true)
       return
     }
-    for (const s of empty) deleteStory(s.id)
+    for (const s of empty) {
+      deleteStory(s.id)
+      track('story_delete', {})
+    }
     setConfirmEmpty(false)
     appStore.set({ stories: listStories() })
   }
 
   const openGrownUps = (): void => {
-    void gate().then((ok) => {
+    void gate('parent').then((ok) => {
       if (ok) appStore.set({ parentOpen: true })
     })
   }

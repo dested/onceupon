@@ -1,5 +1,6 @@
 import { appStore } from '~/story/store'
 import { bridgeCall } from '~/backend/bridge'
+import type { GatePurpose } from '../../packages/shared/src/events'
 
 /**
  * Small helpers shared by the hosted-mode surfaces (the grown-up gate, the paywall, the parent area).
@@ -25,6 +26,12 @@ export function shownSeconds(s: { remainingSec: number | null; remainingAt: numb
 // --- The grown-up gate (Apple Kids rule: a math challenge before purchases, link-outs, or the mic) ---
 
 let gateResolver: ((ok: boolean) => void) | null = null
+let purpose: GatePurpose = 'other'
+
+/** Why the gate that is open (or opening) was asked for, for the `gate` event. */
+export function gatePurpose(): GatePurpose {
+  return purpose
+}
 let paywallPrePassed = false
 
 // Closing the paywall ends the pass, however it was opened.
@@ -47,7 +54,7 @@ export function openPaywall(gated: boolean): void {
  * `ParentGate` (rendered once in App) watches `gateRequest` and drives the dialog. In BYO mode there is
  * nothing to gate, so this resolves true right away.
  */
-export function gate(): Promise<boolean> {
+export function gate(why: GatePurpose = 'other'): Promise<boolean> {
   const s = appStore.get()
   if (!s.hosted) return Promise.resolve(true)
   // The paywall was opened by a grown-up who just passed the gate (Grown-ups → Buy minutes): its Buy,
@@ -58,6 +65,7 @@ export function gate(): Promise<boolean> {
   gateResolver = null
   return new Promise<boolean>((resolve) => {
     gateResolver = resolve
+    purpose = why
     appStore.set((s) => ({ gateRequest: s.gateRequest + 1 }))
   })
 }
@@ -70,7 +78,7 @@ export function resolveGate(ok: boolean): void {
 }
 
 /** A hook shape for the gate, in case a component would rather pull it from context later. */
-export function useGate(): () => Promise<boolean> {
+export function useGate(): (why?: GatePurpose) => Promise<boolean> {
   return gate
 }
 

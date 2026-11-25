@@ -94,7 +94,7 @@ export function ReplayScreen({ storyId }: { storyId: string }) {
             <IconButton
               label="Share this story"
               data-testid="share-story"
-              onClick={() => void gate().then((ok) => ok && openShareCard(storyId))}>
+              onClick={() => void gate('link').then((ok) => ok && openShareCard(storyId))}>
               <Share2 size={22} strokeWidth={2.5} />
             </IconButton>
           )}

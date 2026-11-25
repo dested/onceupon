@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Share2, X } from 'lucide-react'
 import { appStore, useApp } from '~/story/store'
 import { createShare, shareLink } from '~/backend/share'
+import { track } from '~/backend/track'
 import { ApiError } from '~/backend/api'
 import { getStory } from '~/story/storage'
 import { IconButton, PaperCard, StickerButton } from './bits'
@@ -25,7 +26,7 @@ type Phase =
   | { k: 'form' }
   | { k: 'busy' }
   | { k: 'error'; text: string }
-  | { k: 'done'; url: string }
+  | { k: 'done'; url: string; withVoice: boolean }
 
 export function ShareCard() {
   const open = useApp((s) => s.shareOpen)
@@ -37,6 +38,7 @@ export function ShareCard() {
 
   useEffect(() => {
     if (!open) return
+    track('share', { action: 'card', withVoice: false })
     setIncludeVoice(true)
     setPhase({ k: 'form' })
     setShareLabel('Share')
@@ -51,8 +53,12 @@ export function ShareCard() {
   const makeLink = (): void => {
     if (!record) return
     setPhase({ k: 'busy' })
+    const withVoice = includeVoice && shareVoice && record.voice !== undefined
     void createShare(record, { childName: null, includeVoice: includeVoice && shareVoice })
-      .then((res) => setPhase({ k: 'done', url: res.url }))
+      .then((res) => {
+        track('share', { action: 'link', withVoice })
+        setPhase({ k: 'done', url: res.url, withVoice })
+      })
       .catch((e: unknown) => {
         let text = "That didn't work; try again"
         if (e instanceof ApiError) {
@@ -63,7 +69,8 @@ export function ShareCard() {
       })
   }
 
-  const doShare = (url: string): void => {
+  const doShare = (url: string, withVoice: boolean): void => {
+    track('share', { action: 'sheet', withVoice })
     void shareLink(url, record?.title ?? 'A story').then((how) => {
       setShareLabel(how === 'copied' ? 'Link copied' : 'Shared!')
     })
@@ -86,7 +93,11 @@ export function ShareCard() {
               {phase.url}
             </div>
             <div className="share-card-actions">
-              <StickerButton tone="yellow" tilt={-2} onClick={() => doShare(phase.url)} data-testid="share-send">
+              <StickerButton
+                tone="yellow"
+                tilt={-2}
+                onClick={() => doShare(phase.url, phase.withVoice)}
+                data-testid="share-send">
                 <Share2 size={20} strokeWidth={2.5} /> {shareLabel}
               </StickerButton>
               <button type="button" className="studio-button" onClick={close}>

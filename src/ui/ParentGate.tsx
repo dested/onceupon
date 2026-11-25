@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useApp } from '~/story/store'
-import { resolveGate } from './hosted'
+import { gatePurpose, resolveGate } from './hosted'
+import { track } from '~/backend/track'
 import { ConsentCard } from './ConsentCard'
 
 /**
@@ -50,23 +51,25 @@ export function ParentGate() {
     setWrong(0)
     const d = dialogRef.current
     if (d && !d.open) d.showModal()
+    track('gate', { action: 'shown', purpose: gatePurpose() })
     window.setTimeout(() => inputRef.current?.focus(), 60)
   }, [gateRequest])
 
-  const finish = (ok: boolean): void => {
+  const finish = (outcome: 'passed' | 'failed' | 'closed'): void => {
+    track('gate', { action: outcome, purpose: gatePurpose() })
     dialogRef.current?.close()
-    resolveGate(ok)
+    resolveGate(outcome === 'passed')
   }
 
   const submit = (e: FormEvent): void => {
     e.preventDefault()
     if (Number(answer.trim()) === q.a * q.b) {
-      finish(true)
+      finish('passed')
       return
     }
     const next = wrong + 1
     if (next >= 3) {
-      finish(false)
+      finish('failed')
       return
     }
     setWrong(next)
@@ -88,7 +91,7 @@ export function ParentGate() {
         className={`new-story-dialog grown-dialog ${shake ? 'grown-shake' : ''}`}
         onCancel={(e) => {
           e.preventDefault()
-          finish(false)
+          finish('closed')
         }}
         aria-labelledby="grown-gate-heading">
         <h2 id="grown-gate-heading" className="font-scrawl">
@@ -120,7 +123,7 @@ export function ParentGate() {
             <button
               type="button"
               className="studio-button"
-              onClick={() => finish(false)}
+              onClick={() => finish('closed')}
               data-testid="gate-cancel">
               Not now
             </button>

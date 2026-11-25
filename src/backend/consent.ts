@@ -99,7 +99,7 @@ export async function ensureConsent(): Promise<boolean> {
   if (!appStore.get().hosted) return true
   await loadConsent()
   if (appStore.get().aiConsent) return true
-  if (!(await gate())) return false
+  if (!(await gate('mic'))) return false
   return askConsent()
 }
 

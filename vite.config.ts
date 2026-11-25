@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import viteReact from '@vitejs/plugin-react'
@@ -14,6 +15,19 @@ const notSource = (p: string): boolean => {
   return !WATCHED.some((w) => rel === w.replace(/\/$/, '') || rel.startsWith(w))
 }
 
+/** `app_open.build` (src/backend/track.ts): the short git sha, else the build time (the Docker image may have no .git). Never fails the build. */
+function studioBuild(): string {
+  try {
+    const sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
+    if (sha) return sha
+  } catch {
+    // no git here
+  }
+  return new Date().toISOString()
+}
+
 const main = fileURLToPath(new URL('./index.html', import.meta.url))
 const lab = fileURLToPath(new URL('./lab.html', import.meta.url))
 
@@ -24,6 +38,7 @@ export default defineConfig(({ mode }) => {
   const input: Record<string, string> = hosted ? { main } : { main, lab }
   return {
     base: hosted ? './' : '/',
+    define: { __STUDIO_BUILD__: JSON.stringify(studioBuild()) },
     // Hosted builds must never inline the BYO keys from .env.local: only the two hosted switches are exposed.
     envPrefix: hosted ? ['VITE_HOSTED', 'VITE_API_ORIGIN'] : 'VITE_',
     resolve: { alias: { '~': fileURLToPath(new URL('./src', import.meta.url)) } },

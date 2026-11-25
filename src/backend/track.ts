@@ -430,7 +430,7 @@ export function installTracking(): EventTracker {
   return t
 }
 
-// Injected by vite.config.ts `define` when the build sets it (git sha); absent today.
+// vite.config.ts `define`: the short git sha, else the build time. Absent under `bun test`.
 declare const __STUDIO_BUILD__: string | undefined
 
 /** The studio build that's running, for `app_open.build`. */

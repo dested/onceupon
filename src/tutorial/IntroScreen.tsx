@@ -7,6 +7,7 @@ import { makeDialect } from '~/llm/dialect'
 import { Replayer } from '~/story/replay'
 import { parseStoryRecord, setKv, type StoryRecord } from '~/story/storage'
 import { IconButton, StickerButton } from '~/ui/bits'
+import { track } from '~/backend/track'
 import { INTRO_SLIDES, playIntroVoice, stopIntroVoice } from './intro'
 import introRecords from './intro-slides.json'
 import './intro.css'
@@ -37,6 +38,12 @@ export function Intro({ onDone }: { onDone: () => void }) {
   const [spoken, setSpoken] = useState('')
   const [drawn, setDrawn] = useState(false)
   const [voice, setVoice] = useState<'playing' | 'done' | 'blocked'>('playing')
+
+  const seenRef = useRef(0)
+  useEffect(() => {
+    seenRef.current = Math.max(seenRef.current, index + 1)
+    track('intro_page', { page: index + 1 })
+  }, [index])
 
   const slide = INTRO_SLIDES[index]
   const last = index === INTRO_SLIDES.length - 1
@@ -112,7 +119,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
     }
   }, [])
 
-  const finish = (): void => {
+  const finish = (finished: boolean): void => {
+    track('intro_end', { finished, pagesSeen: seenRef.current })
     stopIntroVoice()
     void setKv('tutorialDone', '1')
     onDone()
@@ -121,7 +129,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
   const go = (to: number): void => {
     if (to < 0) return
     if (to >= INTRO_SLIDES.length) {
-      finish()
+      finish(true)
       return
     }
     setIndex(to)
@@ -156,7 +164,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         <h2 className="intro-title" key={`t${index}`}>
           {slide.title}
         </h2>
-        <IconButton label="Skip" onClick={finish} data-testid="intro-skip">
+        <IconButton label="Skip" onClick={() => finish(false)} data-testid="intro-skip">
           <X size={22} strokeWidth={3} />
         </IconButton>
       </header>

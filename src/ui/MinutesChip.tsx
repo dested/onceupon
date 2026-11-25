@@ -15,7 +15,7 @@ export function MinutesChip() {
   if (!hosted) return null
 
   const open = (): void => {
-    void gate().then((ok) => {
+    void gate('parent').then((ok) => {
       if (ok) openParentArea()
     })
   }

@@ -9,6 +9,7 @@ import pairFree from '~/assets/paywall/free.jpg'
 import pairMinutes from '~/assets/paywall/with-minutes.jpg'
 import { IconButton, PaperCard, StickerButton } from './bits'
 import { gate, openParentArea, startFreshStory } from './hosted'
+import { track } from '~/backend/track'
 
 /**
  * The smarter-crayon pair: the same words drawn with free minutes (the quick crayon) and with bought
@@ -62,6 +63,18 @@ export function Paywall() {
   }, [open])
   useEffect(() => {
     if (!open) return
+    const s = appStore.get()
+    const reason =
+      s.ended && s.endReason === 'sleepy'
+        ? 'rebuy'
+        : s.sleepy || s.endReason === 'sleepy'
+          ? 'sleepy'
+          : 'parent'
+    track('paywall', { action: 'shown', reason })
+    return () => track('paywall', { action: 'closed', reason })
+  }, [open])
+  useEffect(() => {
+    if (!open) return
     setSelected(appStore.get().lastPack ?? FEATURED?.id ?? 'pack_120')
     setBusyPack(null)
     setRestoreBusy(false)
@@ -82,7 +95,7 @@ export function Paywall() {
 
   const buy = (id: PackId): void => {
     setNotice(null)
-    void gate().then(async (ok) => {
+    void gate('purchase').then(async (ok) => {
       if (!ok) return
       setBusyPack(id)
       try {
@@ -103,12 +116,15 @@ export function Paywall() {
 
   const keepTelling = (): void => {
     close()
-    if (rebuy) startFreshStory()
+    if (rebuy) {
+      track('story_new', {})
+      startFreshStory()
+    }
   }
 
   const restore = (): void => {
     setNotice(null)
-    void gate().then(async (ok) => {
+    void gate('purchase').then(async (ok) => {
       if (!ok) return
       setRestoreBusy(true)
       try {
@@ -129,13 +145,13 @@ export function Paywall() {
   }
 
   const openLink = (url: string): void => {
-    void gate().then((ok) => {
+    void gate('link').then((ok) => {
       if (ok) void openExternal(url)
     })
   }
 
   const openRedeem = (): void => {
-    void gate().then((ok) => {
+    void gate('parent').then((ok) => {
       if (ok) openParentArea('redeem')
     })
   }

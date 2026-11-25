@@ -3,6 +3,7 @@ import { useApp } from '~/story/store'
 import { agreeConsent, declineConsent } from '~/backend/consent'
 import { APP_SHELL } from '~/backend/config'
 import { openExternal } from '~/backend/purchases'
+import { track } from '~/backend/track'
 import { BRAND } from '../../packages/shared/src/brand'
 import '~/styles/consent.css'
 
@@ -25,6 +26,7 @@ export function ConsentCard() {
       setError('')
       setBusy(false)
       d.showModal()
+      track('consent_card', { action: 'shown' })
     } else if (!open && d.open) d.close()
   }, [open])
 
@@ -32,8 +34,14 @@ export function ConsentCard() {
     setError('')
     setBusy(true)
     agreeConsent()
+      .then(() => track('consent_card', { action: 'accepted' }))
       .catch(() => setError("Couldn't reach the crayon. Try again in a moment."))
       .finally(() => setBusy(false))
+  }
+
+  const decline = (): void => {
+    track('consent_card', { action: 'declined' })
+    declineConsent()
   }
 
   return (
@@ -42,7 +50,7 @@ export function ConsentCard() {
       className="new-story-dialog consent-card"
       onCancel={(e) => {
         e.preventDefault()
-        declineConsent()
+        decline()
       }}
       aria-labelledby="consent-heading"
       data-testid="ai-consent-card">
@@ -68,7 +76,7 @@ export function ConsentCard() {
         <button
           type="button"
           className="studio-button"
-          onClick={declineConsent}
+          onClick={decline}
           disabled={busy}
           data-testid="ai-consent-not-now">
           Not now
